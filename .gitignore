@@ -50,10 +50,10 @@ next-env.d.ts
 .idea/
 *.swp
 
-# logs
-logs/
+# logs (root folder only, so src/app/(app)/admin/logs is not ignored)
+/logs/
 *.log
 
-Remove Firebase-specific lines
+# Firebase
 firebase-debug.log
 firestore-debug.log
