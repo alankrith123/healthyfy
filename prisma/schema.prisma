@@ -1,0 +1,103 @@
+// Healthyfy database schema (PostgreSQL, hosted on Neon).
+// Run `npm run db:migrate` after changing this file.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  patient
+  doctor
+  admin
+}
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  cancelled
+  completed
+  rescheduled
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  doctorProfile       DoctorProfile?
+  patientProfile      PatientProfile?
+  assignedPatients    PatientProfile[] @relation("AssignedDoctor")
+  patientAppointments Appointment[]    @relation("PatientAppointments")
+  doctorAppointments  Appointment[]    @relation("DoctorAppointments")
+  logs                SystemLog[]
+
+  @@index([role])
+}
+
+model DoctorProfile {
+  userId            String  @id
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialization    String
+  availability      String?
+  bio               String?
+  profilePictureUrl String?
+
+  @@index([specialization])
+}
+
+model PatientProfile {
+  userId           String         @id
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedDoctorId String?
+  assignedDoctor   User?          @relation("AssignedDoctor", fields: [assignedDoctorId], references: [id], onDelete: SetNull)
+  symptoms         SymptomEntry[]
+}
+
+model SymptomEntry {
+  id                String         @id @default(cuid())
+  patientId         String
+  patient           PatientProfile @relation(fields: [patientId], references: [userId], onDelete: Cascade)
+  date              DateTime       @default(now())
+  symptoms          String
+  matchedSpecialist String?
+
+  @@index([patientId])
+}
+
+model Appointment {
+  id           String            @id @default(cuid())
+  patientId    String
+  patient      User              @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId     String
+  doctor       User              @relation("DoctorAppointments", fields: [doctorId], references: [id], onDelete: Cascade)
+  dateTime     DateTime
+  status       AppointmentStatus @default(pending)
+  reason       String?
+  notes        String?
+  prescription String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([patientId])
+  @@index([doctorId])
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  timestamp DateTime @default(now())
+  message   String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([timestamp])
+}
