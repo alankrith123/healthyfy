@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { getPatientData, getDoctorProfile, findUserById } from '@/lib/dataService';
-import type { User, DoctorProfile, PatientData, UserRole } from '@/types';
+import { getPatientData, getDoctorProfile, findUserById, getAppointments } from '@/lib/dataService';
+import type { User, DoctorProfile, PatientData, UserRole, Appointment } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -11,29 +11,35 @@ import Link from 'next/link';
 import { UserCog, Stethoscope, Edit3, Mail, Phone, CalendarDays } from 'lucide-react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
-import { getAppointments } from '@/lib/dataService';
 
 export default function PatientProfilePage() {
   const { user, logout } = useAuth();
   const [patientDetails, setPatientDetails] = useState<PatientData | null>(null);
   const [assignedDoctor, setAssignedDoctor] = useState<{ profile: DoctorProfile; user: User } | null>(null);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (user) {
       setIsLoading(true);
-      const pData = getPatientData(user.id);
-      if (pData) {
-        setPatientDetails(pData);
-        if (pData.assignedDoctorId) {
-          const docProfile = getDoctorProfile(pData.assignedDoctorId);
-          const docUser = findUserById(pData.assignedDoctorId);
-          if (docProfile && docUser) {
-            setAssignedDoctor({ profile: docProfile, user: docUser });
+      (async () => {
+        const [pData, appts] = await Promise.all([getPatientData(user.id), getAppointments({ patientId: user.id })]);
+        setAppointments(appts);
+        if (pData) {
+          setPatientDetails(pData);
+          if (pData.assignedDoctorId) {
+            const [docProfile, docUser] = await Promise.all([
+              getDoctorProfile(pData.assignedDoctorId),
+              findUserById(pData.assignedDoctorId),
+            ]);
+            if (docProfile && docUser) {
+              setAssignedDoctor({ profile: docProfile, user: docUser });
+            }
           }
         }
-      }
-      setIsLoading(false);
+      })()
+        .catch((error) => console.error("Failed to load profile:", error))
+        .finally(() => setIsLoading(false));
     }
   }, [user]);
 
@@ -162,11 +168,11 @@ export default function PatientProfilePage() {
             <CardDescription>Your past appointments, doctor notes, and prescriptions.</CardDescription>
           </CardHeader>
           <CardContent>
-            {getAppointments({ patientId: user.id }).length === 0 ? (
+            {appointments.length === 0 ? (
               <p className="text-muted-foreground">No appointments found.</p>
             ) : (
               <ul className="space-y-3">
-                {getAppointments({ patientId: user.id })
+                {[...appointments]
                   .sort((a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime())
                   .map(appt => (
                     <li key={appt.id} className="p-3 border rounded-md bg-muted/20">

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { getAppointments, updateAppointment, cancelAppointment as cancelAppointmentApi, findUserById, getDoctorProfile } from "@/lib/dataService";
+import { getAppointments, updateAppointment, cancelAppointment as cancelAppointmentApi } from "@/lib/dataService";
 import type { Appointment, UserRole } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,8 +32,9 @@ const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appoi
     }
   };
   
-  const doctor = findUserById(appointment.doctorId);
-  const doctorProfile = getDoctorProfile(appointment.doctorId);
+  // The server includes the doctor's name and specialization with each appointment.
+  const doctor = { name: appointment.doctorName };
+  const doctorProfile = { specialization: appointment.doctorSpecialization };
 
   const statusIcons = {
     pending: <Clock className="h-5 w-5 text-yellow-500" />,
@@ -137,32 +138,45 @@ export default function PatientAppointmentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const fetchAppointments = useCallback(() => {
+  const fetchAppointments = useCallback(async () => {
     if (user) {
       setIsLoading(true);
-      const userAppointments = getAppointments({ patientId: user.id });
-      setAppointments(userAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
-      setIsLoading(false);
+      try {
+        const userAppointments = await getAppointments({ patientId: user.id });
+        setAppointments(userAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+      } catch {
+        toast({ title: "Error", description: "Could not load your appointments.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     fetchAppointments();
   }, [fetchAppointments]);
 
-  const handleReschedule = (appointmentId: string, newDateTime: string) => {
+  const handleReschedule = async (appointmentId: string, newDateTime: string) => {
     const appointment = appointments.find(app => app.id === appointmentId);
     if (appointment) {
-      updateAppointment({ ...appointment, dateTime: newDateTime, status: "rescheduled" });
-      toast({ title: "Success", description: "Appointment rescheduled." });
-      fetchAppointments();
+      try {
+        await updateAppointment({ ...appointment, dateTime: newDateTime, status: "rescheduled" });
+        toast({ title: "Success", description: "Appointment rescheduled." });
+        await fetchAppointments();
+      } catch {
+        toast({ title: "Error", description: "Could not reschedule the appointment.", variant: "destructive" });
+      }
     }
   };
 
-  const handleCancel = (appointmentId: string) => {
-    cancelAppointmentApi(appointmentId);
-    toast({ title: "Success", description: "Appointment cancelled." });
-    fetchAppointments();
+  const handleCancel = async (appointmentId: string) => {
+    try {
+      await cancelAppointmentApi(appointmentId);
+      toast({ title: "Success", description: "Appointment cancelled." });
+      await fetchAppointments();
+    } catch {
+      toast({ title: "Error", description: "Could not cancel the appointment.", variant: "destructive" });
+    }
   };
 
   if (isLoading) {

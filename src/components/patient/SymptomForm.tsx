@@ -70,13 +70,13 @@ export function SymptomForm() {
         description: `Our AI suggests a ${specialistType}. We're now finding a suitable doctor.`,
       });
       
-      let patientData = getPatientData(user.id);
+      let patientData = await getPatientData(user.id);
       if (!patientData) {
         patientData = { userId: user.id, symptomsLog: [], assignedDoctorId: undefined };
       }
       
       const newSymptomEntry: SymptomEntry = {
-        id: `sym-${Date.now()}`,
+        id: `sym-${crypto.randomUUID()}`,
         date: new Date().toISOString(),
         symptoms: data.symptoms,
         matchedSpecialist: specialistType,
@@ -84,20 +84,20 @@ export function SymptomForm() {
       patientData.symptomsLog.push(newSymptomEntry);
 
       let assignedDoctor: (DoctorProfile & { doctorUserId: string, doctorName: string }) | undefined = undefined;
-      let doctorsOfSpecialty = getDoctorsBySpecialization(specialistType);
-      
+      let doctorsOfSpecialty = await getDoctorsBySpecialization(specialistType);
+
       if (doctorsOfSpecialty.length === 0 && specialistType !== "General Physician") {
-        doctorsOfSpecialty = getDoctorsBySpecialization("General Physician");
+        doctorsOfSpecialty = await getDoctorsBySpecialization("General Physician");
       }
 
       if (doctorsOfSpecialty.length > 0) {
         const chosenDoctorProfile = doctorsOfSpecialty[0];
-        const doctorUser = findUserById(chosenDoctorProfile.userId);
+        const doctorUser = await findUserById(chosenDoctorProfile.userId);
         if (doctorUser) {
           patientData.assignedDoctorId = chosenDoctorProfile.userId;
           assignedDoctor = { ...chosenDoctorProfile, doctorUserId: chosenDoctorProfile.userId, doctorName: doctorUser.name };
           
-          const appointment = addAppointment({
+          const appointment = await addAppointment({
             patientId: user.id,
             doctorId: chosenDoctorProfile.userId,
             dateTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
@@ -110,7 +110,7 @@ export function SymptomForm() {
         setMatchResult({ specialistType, doctorResponse });
       }
 
-      updatePatientData(patientData);
+      await updatePatientData(patientData);
       
       toast({
         title: "Symptoms Submitted Successfully",

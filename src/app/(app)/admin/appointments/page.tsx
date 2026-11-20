@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect, useMemo } from "react";
-import { getAppointments, updateAppointment, removeUser as removeData, findUserById, getDoctorProfile, getUsers } from "@/lib/dataService";
+import { getAppointments, updateAppointment, getAllDoctorProfiles, getUsers } from "@/lib/dataService";
 import type { Appointment, User } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,16 +24,27 @@ export default function AdminManageAppointmentsPage() {
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [allPatients, setAllPatients] = useState<User[]>([]);
   const [allDoctors, setAllDoctors] = useState<User[]>([]);
+  const [specializationById, setSpecializationById] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
   useEffect(() => {
     loadAppointments();
-    setAllPatients(getUsers("patient"));
-    setAllDoctors(getUsers("doctor"));
+    Promise.all([getUsers("patient"), getUsers("doctor"), getAllDoctorProfiles()])
+      .then(([patients, doctors, profiles]) => {
+        setAllPatients(patients);
+        setAllDoctors(doctors);
+        setSpecializationById(Object.fromEntries(profiles.map(p => [p.userId, p.specialization])));
+      })
+      .catch(() => toast({ title: "Error", description: "Could not load patients and doctors.", variant: "destructive" }));
   }, []);
 
-  const loadAppointments = () => {
-    setAppointments(getAppointments().sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+  const loadAppointments = async () => {
+    try {
+      const all = await getAppointments();
+      setAppointments(all.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+    } catch {
+      toast({ title: "Error", description: "Could not load appointments.", variant: "destructive" });
+    }
   };
 
   const filteredAppointments = useMemo(() => {
@@ -44,11 +55,15 @@ export default function AdminManageAppointmentsPage() {
     );
   }, [appointments, filterPatient, filterDoctor, filterStatus]);
 
-  const handleUpdateAppointment = (updatedAppt: Appointment) => {
-    updateAppointment(updatedAppt);
-    loadAppointments();
-    setEditingAppointment(null);
-    toast({ title: "Success", description: "Appointment updated." });
+  const handleUpdateAppointment = async (updatedAppt: Appointment) => {
+    try {
+      await updateAppointment(updatedAppt);
+      await loadAppointments();
+      setEditingAppointment(null);
+      toast({ title: "Success", description: "Appointment updated." });
+    } catch {
+      toast({ title: "Error", description: "Could not update the appointment.", variant: "destructive" });
+    }
   };
 
   const handleEditAppointment = (appointment: Appointment) => {
@@ -90,7 +105,7 @@ export default function AdminManageAppointmentsPage() {
                     <Label htmlFor="doctor">Doctor</Label>
                     <Select value={currentAppointment.doctorId} onValueChange={(val) => setCurrentAppointment(p => ({...p!, doctorId: val}))}>
                         <SelectTrigger id="doctor"><SelectValue /></SelectTrigger>
-                        <SelectContent>{allDoctors.map(d => <SelectItem key={d.id} value={d.id}>{d.name} ({getDoctorProfile(d.id)?.specialization})</SelectItem>)}</SelectContent>
+                        <SelectContent>{allDoctors.map(d => <SelectItem key={d.id} value={d.id}>{d.name} ({specializationById[d.id] ?? "No profile"})</SelectItem>)}</SelectContent>
                     </Select>
                 </div>
                 <div>

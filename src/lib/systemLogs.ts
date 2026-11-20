@@ -1,7 +1,11 @@
-// Simple system log utility for demo purposes
-import { getLocalStorageItem, setLocalStorageItem } from "./localStorage";
+"use server";
 
-const LOGS_KEY = "healthMatchDirectSystemLogs";
+// System log reads for the admin "System Logs" page. Entries are written on the server
+// (see src/lib/logs.ts) when people log in, sign up, book or change appointments, etc.
+
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth/session";
+import { addLog } from "@/lib/logs";
 
 export interface SystemLog {
   timestamp: string;
@@ -9,16 +13,22 @@ export interface SystemLog {
   user?: { id: string; name: string; email: string; role: string };
 }
 
-export function addLog(message: string, user?: { id: string; name: string; email: string; role: string }) {
-  const logs: SystemLog[] = getLocalStorageItem<SystemLog[]>(LOGS_KEY, []);
-  logs.unshift({ timestamp: new Date().toISOString(), message, user });
-  setLocalStorageItem<SystemLog[]>(LOGS_KEY, logs);
+export async function getLogs(limit = 500): Promise<SystemLog[]> {
+  await requireUser("admin");
+  const rows = await prisma.systemLog.findMany({
+    orderBy: { timestamp: "desc" },
+    take: Math.min(Math.max(limit, 1), 2000),
+    include: { user: { select: { id: true, name: true, email: true, role: true } } },
+  });
+  return rows.map((row) => ({
+    timestamp: row.timestamp.toISOString(),
+    message: row.message,
+    user: row.user ?? undefined,
+  }));
 }
 
-export function getLogs(): SystemLog[] {
-  return getLocalStorageItem<SystemLog[]>(LOGS_KEY, []);
+export async function clearLogs(): Promise<void> {
+  const admin = await requireUser("admin");
+  await prisma.systemLog.deleteMany({});
+  await addLog("System logs cleared", admin.id);
 }
-
-export function clearLogs() {
-  setLocalStorageItem<SystemLog[]>(LOGS_KEY, []);
-} 

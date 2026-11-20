@@ -19,23 +19,26 @@ export default function PatientDashboardPage() {
 
   useEffect(() => {
     if (user) {
-      const patientData = getPatientData(user.id);
+      (async () => {
+      const [patientData, allAppointments] = await Promise.all([getPatientData(user.id), getAppointments({ patientId: user.id })]);
       if (patientData?.assignedDoctorId) {
-        const doctorProfile = getDoctorProfile(patientData.assignedDoctorId);
-        const doctorUser = findUserById(patientData.assignedDoctorId);
+        const [doctorProfile, doctorUser] = await Promise.all([
+          getDoctorProfile(patientData.assignedDoctorId),
+          findUserById(patientData.assignedDoctorId),
+        ]);
         if (doctorProfile && doctorUser) {
           setAssignedDoctor({ profile: doctorProfile, user: doctorUser as DoctorUser });
         }
       }
-      const allAppointments = getAppointments({ patientId: user.id });
       const upcoming = allAppointments
         .filter(appt =>
           (appt.status === "confirmed" || appt.status === "pending" || appt.status === "rescheduled") &&
           new Date(appt.dateTime) >= new Date()
         )
         .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime())
-        .slice(0, 3); 
+        .slice(0, 3);
       setUpcomingAppointments(upcoming);
+      })().catch((error) => console.error("Failed to load dashboard:", error));
     }
   }, [user]);
 

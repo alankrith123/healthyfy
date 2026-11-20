@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect, useMemo } from "react";
-import { getUsers, getPatientData, updatePatientData, removeUser as removeUserData, findUserById, getAllDoctorProfiles } from "@/lib/dataService";
+import { getUsers, getPatientData, updatePatientData, removeUser as removeUserData, getAllDoctorProfiles } from "@/lib/dataService";
 import type { User, PatientData, DoctorProfile } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,43 +17,60 @@ export default function AdminManagePatientsPage() {
   const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
   const [filter, setFilter] = useState("");
   const [editingPatient, setEditingPatient] = useState<PatientData | null>(null);
+  const [doctorUsersById, setDoctorUsersById] = useState<Record<string, User>>({});
   const { toast } = useToast();
+  const findUserById = (id: string): User | undefined => doctorUsersById[id];
 
   useEffect(() => {
     loadData();
-    setDoctors(getAllDoctorProfiles());
+    Promise.all([getAllDoctorProfiles(), getUsers("doctor")])
+      .then(([profiles, doctorUsers]) => {
+        setDoctors(profiles);
+        setDoctorUsersById(Object.fromEntries(doctorUsers.map(d => [d.id, d])));
+      })
+      .catch(() => toast({ title: "Error", description: "Could not load doctors.", variant: "destructive" }));
   }, []);
 
-  const loadData = () => {
-    const patientUsers = getUsers("patient");
-    setPatients(patientUsers);
-    const details: Record<string, PatientData> = {};
-    patientUsers.forEach(p => {
-      const data = getPatientData(p.id);
-      if (data) details[p.id] = data;
-    });
-    setPatientDetails(details);
+  const loadData = async () => {
+    try {
+      const patientUsers = await getUsers("patient");
+      setPatients(patientUsers);
+      const allData = await Promise.all(patientUsers.map(p => getPatientData(p.id)));
+      const details: Record<string, PatientData> = {};
+      allData.forEach(data => { if (data) details[data.userId] = data; });
+      setPatientDetails(details);
+    } catch {
+      toast({ title: "Error", description: "Could not load patients.", variant: "destructive" });
+    }
   };
 
   const filteredPatients = useMemo(() => {
     return patients.filter(p => p.name.toLowerCase().includes(filter.toLowerCase()) || p.email.toLowerCase().includes(filter.toLowerCase()));
   }, [patients, filter]);
 
-  const handleReassignDoctor = (patientId: string, newDoctorId: string) => {
+  const handleReassignDoctor = async (patientId: string, newDoctorId: string) => {
     const pData = patientDetails[patientId];
     if (pData) {
-      const updatedPData = { ...pData, assignedDoctorId: newDoctorId };
-      updatePatientData(updatedPData);
-      setPatientDetails(prev => ({ ...prev, [patientId]: updatedPData }));
-      toast({ title: "Success", description: "Patient reassigned successfully." });
-      setEditingPatient(null); // Close modal if open
+      const updatedPData = { ...pData, assignedDoctorId: newDoctorId || undefined };
+      try {
+        await updatePatientData(updatedPData);
+        setPatientDetails(prev => ({ ...prev, [patientId]: updatedPData }));
+        toast({ title: "Success", description: "Patient reassigned successfully." });
+        setEditingPatient(null); // Close modal if open
+      } catch {
+        toast({ title: "Error", description: "Could not reassign the patient.", variant: "destructive" });
+      }
     }
   };
-  
-  const handleRemovePatient = (patientId: string) => {
-    removeUserData(patientId);
-    loadData(); // Refresh data
-    toast({ title: "Success", description: "Patient removed successfully." });
+
+  const handleRemovePatient = async (patientId: string) => {
+    try {
+      await removeUserData(patientId);
+      await loadData(); // Refresh data
+      toast({ title: "Success", description: "Patient removed successfully." });
+    } catch {
+      toast({ title: "Error", description: "Could not remove the patient.", variant: "destructive" });
+    }
   };
 
   return (

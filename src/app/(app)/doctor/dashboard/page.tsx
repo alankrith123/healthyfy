@@ -18,7 +18,7 @@ export default function DoctorDashboardPage() {
 
   useEffect(() => {
     if (user && user.role === 'doctor') {
-      const appointments = getAppointments({ doctorId: user.id });
+      getAppointments({ doctorId: user.id }).then((appointments) => {
       const upcoming = appointments
         .filter(app => (app.status === "confirmed" || app.status === "pending") && new Date(app.dateTime) >= new Date())
         .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime())
@@ -32,6 +32,7 @@ export default function DoctorDashboardPage() {
       // Simple way: count unique patient IDs from all appointments.
       const patientIds = new Set(appointments.map(app => app.patientId));
       setAssignedPatientsCount(patientIds.size);
+      }).catch((error) => console.error("Failed to load appointments:", error));
     }
   }, [user]);
 

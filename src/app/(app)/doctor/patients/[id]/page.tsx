@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { findUserById, getPatientData, getAppointments, updateAppointment, addAppointment } from "@/lib/dataService";
+import { findUserById, getPatientData, getAppointments, updateAppointment } from "@/lib/dataService";
 import type { User, PatientData, Appointment, DoctorProfile } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,16 +25,21 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
   const [prescriptionContent, setPrescriptionContent] = useState("");
   const { toast } = useToast();
 
+  const loadAppointments = async (doctorId: string) => {
+    const list = await getAppointments({ patientId: params.id, doctorId });
+    setAppointments(list.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+  };
+
   useEffect(() => {
-    if (params.id) {
-      const fetchedPatient = findUserById(params.id);
-      if (fetchedPatient && fetchedPatient.role === 'patient') {
-        setPatient(fetchedPatient);
-        setPatientData(getPatientData(params.id) || null);
-        if (doctorUser) {
-          setAppointments(getAppointments({ patientId: params.id, doctorId: doctorUser.id }).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+    if (params.id && doctorUser) {
+      (async () => {
+        const fetchedPatient = await findUserById(params.id);
+        if (fetchedPatient && fetchedPatient.role === 'patient') {
+          setPatient(fetchedPatient);
+          setPatientData((await getPatientData(params.id)) || null);
+          await loadAppointments(doctorUser.id);
         }
-      }
+      })().catch((error) => console.error("Failed to load patient:", error));
     }
   }, [params.id, doctorUser]);
   
@@ -43,19 +48,23 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
     return name.split(" ").map(n => n[0]).join("").toUpperCase();
   };
 
-  const handleSaveNote = () => {
+  const handleSaveNote = async () => {
     if (editingAppointment && doctorUser) {
       const updatedAppt = {
         ...editingAppointment,
         notes: noteContent,
         prescription: prescriptionContent,
       };
-      updateAppointment(updatedAppt);
-      setAppointments(getAppointments({ patientId: params.id, doctorId: doctorUser.id }).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
-      setEditingAppointment(null);
-      setNoteContent("");
-      setPrescriptionContent("");
-      toast({title: "Note & Prescription Saved", description: "Diagnostic note and prescription have been updated."});
+      try {
+        await updateAppointment(updatedAppt);
+        await loadAppointments(doctorUser.id);
+        setEditingAppointment(null);
+        setNoteContent("");
+        setPrescriptionContent("");
+        toast({title: "Note & Prescription Saved", description: "Diagnostic note and prescription have been updated."});
+      } catch {
+        toast({title: "Error", description: "Could not save the note.", variant: "destructive"});
+      }
     }
   };
 

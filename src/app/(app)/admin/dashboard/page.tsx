@@ -18,10 +18,13 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     if (user && user.role === 'admin') {
-      setTotalPatients(getUsers('patient').length);
-      setTotalDoctors(getUsers('doctor').length);
-      setTotalAppointments(getAppointments().length);
-      // Fetch system logs count if implementing that feature
+      Promise.all([getUsers('patient'), getUsers('doctor'), getAppointments()])
+        .then(([patients, doctors, appointments]) => {
+          setTotalPatients(patients.length);
+          setTotalDoctors(doctors.length);
+          setTotalAppointments(appointments.length);
+        })
+        .catch((error) => console.error("Failed to load dashboard counts:", error));
     }
   }, [user]);
 

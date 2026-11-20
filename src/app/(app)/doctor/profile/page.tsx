@@ -1,8 +1,8 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { getDoctorProfile, updateDoctorProfile, findUserById, updateUser } from "@/lib/dataService";
-import type { User, DoctorProfile as DoctorProfileType } from "@/types";
+import { getDoctorProfile, updateDoctorProfile, updateUser } from "@/lib/dataService";
+import type { DoctorProfile as DoctorProfileType } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,8 +29,7 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function DoctorProfilePage() {
-  const { user, logout } // assuming useAuth updates user on successful login/signup
-    = useAuth();
+  const { user, logout, refresh } = useAuth();
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfileType | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
@@ -41,17 +40,17 @@ export default function DoctorProfilePage() {
 
   useEffect(() => {
     if (user && user.role === 'doctor') {
-      console.log('Logged-in doctor userId:', user.id); // Log the userId
-      const profile = getDoctorProfile(user.id);
-      setDoctorProfile(profile || null);
-      form.reset({
-        name: user.name,
-        email: user.email,
-        specialization: profile?.specialization || "",
-        bio: profile?.bio || "",
-        availability: profile?.availability || "",
-        profilePictureUrl: profile?.profilePictureUrl || "",
-      });
+      getDoctorProfile(user.id).then((profile) => {
+        setDoctorProfile(profile || null);
+        form.reset({
+          name: user.name,
+          email: user.email,
+          specialization: profile?.specialization || "",
+          bio: profile?.bio || "",
+          availability: profile?.availability || "",
+          profilePictureUrl: profile?.profilePictureUrl || "",
+        });
+      }).catch((error) => console.error("Failed to load profile:", error));
     }
   }, [user, form]);
   
@@ -60,27 +59,27 @@ export default function DoctorProfilePage() {
     return name.split(" ").map(n => n[0]).join("").toUpperCase();
   };
 
-  const onSubmit: SubmitHandler<ProfileFormValues> = (data) => {
-    if (!user || !doctorProfile) return;
+  const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
+    if (!user) return;
+    const currentProfile: DoctorProfileType = doctorProfile ?? { userId: user.id, specialization: "" };
 
-    const updatedUser: User = { ...user, name: data.name, email: data.email };
-    updateUser(updatedUser); // Update general user info
-
-    const updatedProfile: DoctorProfileType = { 
-        ...doctorProfile, 
-        specialization: data.specialization, 
+    const updatedProfile: DoctorProfileType = {
+        ...currentProfile,
+        specialization: data.specialization,
         bio: data.bio,
         availability: data.availability,
-        profilePictureUrl: data.profilePictureUrl || doctorProfile.profilePictureUrl // Keep old if new is empty
+        profilePictureUrl: data.profilePictureUrl || currentProfile.profilePictureUrl // Keep old if new is empty
     };
-    updateDoctorProfile(updatedProfile);
-    
-    // Re-fetch or update local state if useAuth doesn't auto-update
-    // For simplicity, assuming useAuth hook would reflect changes or a page reload would.
-    // To immediately reflect: setUser({...user, ...updatedUser}); setDoctorProfile(updatedProfile);
-
-    toast({ title: "Profile Updated", description: "Your profile details have been saved." });
-    setIsEditing(false);
+    try {
+      await updateUser({ ...user, name: data.name, email: data.email }); // Update general user info
+      await updateDoctorProfile(updatedProfile);
+      setDoctorProfile(updatedProfile);
+      await refresh(); // so the header shows the new name straight away
+      toast({ title: "Profile Updated", description: "Your profile details have been saved." });
+      setIsEditing(false);
+    } catch {
+      toast({ title: "Error", description: "Could not save your profile.", variant: "destructive" });
+    }
   };
 
   if (!user || !doctorProfile) return <div className="p-8 text-center">Loading doctor profile...</div>;

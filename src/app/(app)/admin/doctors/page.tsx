@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect, useMemo } from "react";
-import { getUsers, getDoctorProfile, addDoctorProfile as addDataDoctorProfile, updateUser, updateDoctorProfile, removeUser as removeUserData, addUser as addDataUser, findUserById } from "@/lib/dataService";
+import { getUsers, getAllDoctorProfiles, addDoctorProfile as addDataDoctorProfile, updateUser, updateDoctorProfile, removeUser as removeUserData, addUser as addDataUser } from "@/lib/dataService";
 import type { User, DoctorProfile } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -42,13 +42,14 @@ export default function AdminManageDoctorsPage() {
     loadDoctors();
   }, []);
   
-  const loadDoctors = () => {
-    const doctorUsers = getUsers("doctor");
-    const hydratedDoctors = doctorUsers.map(user => ({
-      ...user,
-      profile: getDoctorProfile(user.id)
-    }));
-    setDoctors(hydratedDoctors);
+  const loadDoctors = async () => {
+    try {
+      const [doctorUsers, profiles] = await Promise.all([getUsers("doctor"), getAllDoctorProfiles()]);
+      const profileById = new Map(profiles.map(p => [p.userId, p]));
+      setDoctors(doctorUsers.map(user => ({ ...user, profile: profileById.get(user.id) })));
+    } catch {
+      toast({ title: "Error", description: "Could not load doctors.", variant: "destructive" });
+    }
   };
 
   const filteredDoctors = useMemo(() => {
@@ -59,15 +60,15 @@ export default function AdminManageDoctorsPage() {
     );
   }, [doctors, filter]);
 
-  const handleFormSubmit: SubmitHandler<DoctorFormValues> = (data) => {
+  const handleFormSubmit: SubmitHandler<DoctorFormValues> = async (data) => {
     try {
       if (editingDoctor?.id) { // Editing existing doctor
-        const updatedUser = { ...findUserById(editingDoctor.id)!, name: data.name, email: data.email };
-        if (data.password) updatedUser.password = data.password; // Update password if provided
-        updateUser(updatedUser);
+        const updatedUser: User = { id: editingDoctor.id, role: "doctor", name: data.name, email: data.email };
+        if (data.password) updatedUser.password = data.password; // Update password if provided (hashed on the server)
+        await updateUser(updatedUser);
 
-        const updatedProfile = { ...editingDoctor.profile!, userId: editingDoctor.id, specialization: data.specialization, bio: data.bio, availability: data.availability };
-        updateDoctorProfile(updatedProfile);
+        const updatedProfile = { ...editingDoctor.profile, userId: editingDoctor.id, specialization: data.specialization, bio: data.bio, availability: data.availability };
+        await updateDoctorProfile(updatedProfile);
         toast({ title: "Success", description: "Doctor updated successfully." });
       } else { // Adding new doctor
         if (!data.password) {
@@ -75,11 +76,11 @@ export default function AdminManageDoctorsPage() {
           form.setError("password", {type: "manual", message: "Password is required"});
           return;
         }
-        const newUser = addDataUser({ name: data.name, email: data.email, password: data.password, role: 'doctor' });
-        addDataDoctorProfile({ userId: newUser.id, specialization: data.specialization, bio: data.bio, availability: data.availability });
+        const newUser = await addDataUser({ name: data.name, email: data.email, password: data.password, role: 'doctor' });
+        await addDataDoctorProfile({ userId: newUser.id, specialization: data.specialization, bio: data.bio, availability: data.availability });
         toast({ title: "Success", description: "Doctor added successfully." });
       }
-      loadDoctors();
+      await loadDoctors();
       setIsFormOpen(false);
       setEditingDoctor(null);
       form.reset();
@@ -108,10 +109,14 @@ export default function AdminManageDoctorsPage() {
     setIsFormOpen(true);
   };
 
-  const handleRemoveDoctor = (doctorId: string) => {
-    removeUserData(doctorId); // This also removes associated doctor profile
-    loadDoctors();
-    toast({ title: "Success", description: "Doctor removed successfully." });
+  const handleRemoveDoctor = async (doctorId: string) => {
+    try {
+      await removeUserData(doctorId); // The database also removes the doctor's profile and appointments
+      await loadDoctors();
+      toast({ title: "Success", description: "Doctor removed successfully." });
+    } catch {
+      toast({ title: "Error", description: "Could not remove the doctor.", variant: "destructive" });
+    }
   };
 
   return (

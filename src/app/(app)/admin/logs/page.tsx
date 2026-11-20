@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getLogs, clearLogs, SystemLog } from "@/lib/systemLogs";
+import { getLogs, clearLogs, type SystemLog } from "@/lib/systemLogs";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,9 +9,11 @@ export default function AdminSystemLogsPage() {
   const { user } = useAuth();
   const [logs, setLogs] = useState<SystemLog[]>([]);
 
+  const loadLogs = () => getLogs().then(setLogs).catch((error) => console.error("Failed to load logs:", error));
+
   useEffect(() => {
-    setLogs(getLogs());
-  }, []);
+    if (user?.role === "admin") loadLogs();
+  }, [user]);
 
   if (!user || user.role !== "admin") {
     return <div className="p-8 text-center">Access denied. Admins only.</div>;
@@ -26,7 +28,7 @@ export default function AdminSystemLogsPage() {
         </CardHeader>
         <CardContent>
           <div className="flex justify-end mb-4">
-            <Button variant="outline" onClick={() => { clearLogs(); setLogs([]); }}>Clear Logs</Button>
+            <Button variant="outline" onClick={async () => { await clearLogs(); await loadLogs(); }}>Clear Logs</Button>
           </div>
           {logs.length === 0 ? (
             <div className="text-muted-foreground text-center">No logs found.</div>

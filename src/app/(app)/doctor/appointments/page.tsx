@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { getAppointments, updateAppointment, findUserById } from "@/lib/dataService";
+import { getAppointments, updateAppointment } from "@/lib/dataService";
 import type { Appointment } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ const DoctorAppointmentCard: React.FC<{
 }> = ({ appointment, onConfirm, onCancel, onAddNotes }) => {
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [notes, setNotes] = useState(appointment.notes || "");
-  const patient = findUserById(appointment.patientId);
+  const patient = { name: appointment.patientName }; // the server includes the patient's name with each appointment
 
   const handleSaveNotes = () => {
     onAddNotes(appointment.id, notes);
@@ -100,27 +100,36 @@ export default function DoctorAppointmentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const fetchAppointments = useCallback(() => {
+  const fetchAppointments = useCallback(async () => {
     if (user && user.role === 'doctor') {
       setIsLoading(true);
-      const doctorAppointments = getAppointments({ doctorId: user.id });
-      setAppointments(doctorAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
-      setIsLoading(false);
+      try {
+        const doctorAppointments = await getAppointments({ doctorId: user.id });
+        setAppointments(doctorAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+      } catch {
+        toast({ title: "Error", description: "Could not load appointments.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     fetchAppointments();
   }, [fetchAppointments]);
   
-  const handleStatusUpdate = (appointmentId: string, status: Appointment["status"], notes?: string) => {
+  const handleStatusUpdate = async (appointmentId: string, status: Appointment["status"], notes?: string) => {
     const appointment = appointments.find(app => app.id === appointmentId);
     if (appointment) {
       const updatedData: Partial<Appointment> = { status };
       if (notes !== undefined) updatedData.notes = notes;
-      updateAppointment({ ...appointment, ...updatedData });
-      toast({ title: "Success", description: `Appointment ${status}.` });
-      fetchAppointments();
+      try {
+        await updateAppointment({ ...appointment, ...updatedData });
+        toast({ title: "Success", description: `Appointment ${status}.` });
+        await fetchAppointments();
+      } catch {
+        toast({ title: "Error", description: "Could not update the appointment.", variant: "destructive" });
+      }
     }
   };
 
