@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, UserCircle, Mail, Phone, CalendarPlus, FileText, Edit3 } from "lucide-react";
 import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { format, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
@@ -132,11 +132,10 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
                             <p className="font-medium text-sm">{format(parseISO(appt.dateTime), "PPp")}</p>
                             <p className="text-xs text-muted-foreground capitalize">Status: <span className={`font-semibold ${appt.status === 'confirmed' ? 'text-green-600' : appt.status === 'cancelled' ? 'text-red-600' : 'text-yellow-600'}`}>{appt.status}</span></p>
                         </div>
-                        <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" onClick={() => {setEditingAppointment(appt); setNoteContent(appt.notes || ""); setPrescriptionContent(appt.prescription || "");}}>
-                                <Edit3 className="h-4 w-4"/>
-                            </Button>
-                        </DialogTrigger>
+                        {/* Opens the controlled <Dialog> below (a DialogTrigger here would sit outside it and crash the page) */}
+                        <Button variant="ghost" size="icon" aria-label="Edit note and prescription" onClick={() => {setEditingAppointment(appt); setNoteContent(appt.notes || ""); setPrescriptionContent(appt.prescription || "");}}>
+                            <Edit3 className="h-4 w-4"/>
+                        </Button>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Reason: {appt.reason || "N/A"}</p>
                     {appt.notes && <p className="text-xs text-muted-foreground mt-1"><strong>Notes:</strong> {appt.notes}</p>}
