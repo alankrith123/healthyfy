@@ -84,12 +84,39 @@ model Appointment {
   status       AppointmentStatus @default(pending)
   reason       String?
   notes        String?
-  prescription String?
+  prescription Prescription?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
   @@index([patientId])
   @@index([doctorId])
+}
+
+// One prescription per appointment, written by that appointment's doctor.
+model Prescription {
+  id            String             @id @default(cuid())
+  appointmentId String             @unique
+  appointment   Appointment        @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  diagnosis     String?
+  advice        String? // general instructions: rest, diet, tests, when to come back
+  items         PrescriptionItem[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+// One medicine line on a prescription.
+model PrescriptionItem {
+  id             String       @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  position       Int // keeps the order the doctor entered
+  medicine       String
+  dosage         String // e.g. "500 mg" or "1 tablet"
+  frequency      String // e.g. "Twice a day"
+  durationDays   Int
+  instructions   String? // e.g. "After food"
+
+  @@index([prescriptionId])
 }
 
 model SystemLog {

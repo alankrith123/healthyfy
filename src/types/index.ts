@@ -42,13 +42,40 @@ export interface Appointment {
   status: AppointmentStatus;
   reason?: string; // Symptoms or reason for visit
   notes?: string; // Doctor's notes
-  prescription?: string; // Link or text
+  prescription?: Prescription; // Written by the doctor for this appointment, if any
 }
 
-// For localStorage structure
-export interface AppData {
-  users: User[];
-  doctorProfiles: DoctorProfile[];
-  patientData: PatientData[];
-  appointments: Appointment[];
+/** One medicine line on a prescription. */
+export interface PrescriptionItem {
+  id?: string;
+  medicine: string;
+  dosage: string; // e.g. "500 mg" or "1 tablet"
+  frequency: string; // e.g. "Twice a day"
+  durationDays: number;
+  instructions?: string; // e.g. "After food"
+}
+
+/** What a doctor fills in when writing or editing a prescription. */
+export interface PrescriptionInput {
+  diagnosis?: string;
+  advice?: string; // general instructions: rest, diet, tests, when to come back
+  items: PrescriptionItem[];
+}
+
+export interface Prescription extends PrescriptionInput {
+  id: string;
+  appointmentId: string;
+  createdAt: string; // ISO date string
+  updatedAt: string; // ISO date string
+}
+
+/** A prescription together with the appointment it belongs to, for history lists. */
+export interface PrescriptionRecord extends Prescription {
+  appointmentDateTime: string; // ISO date string
+  reason?: string;
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  doctorSpecialization?: string;
 }

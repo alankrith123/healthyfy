@@ -11,6 +11,7 @@ import type { DoctorProfile, User as DoctorUser, Appointment, AppointmentStatus 
 import React, { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { format, parseISO } from 'date-fns';
+import { PrescriptionView } from '@/components/prescriptions/PrescriptionView';
 
 export default function PatientDashboardPage() {
   const { user } = useAuth();
@@ -131,7 +132,7 @@ export default function PatientDashboardPage() {
                       <p className="text-xs text-muted-foreground">With: {appt.doctorName} ({appt.doctorSpecialization})</p>
                       <p className="text-xs text-muted-foreground">Reason: {appt.reason || "General Checkup"}</p>
                       {appt.notes && <p className="text-xs text-muted-foreground mt-1"><strong>Doctor's Notes:</strong> {appt.notes}</p>}
-                      {appt.prescription && <p className="text-xs text-muted-foreground mt-1"><strong>Prescription:</strong> {appt.prescription}</p>}
+                      {appt.prescription && <PrescriptionView prescription={appt.prescription} compact />}
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <Badge variant={statusVariantMap[appt.status] || 'default'} className="capitalize text-xs">

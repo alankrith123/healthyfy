@@ -10,6 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser, AuthError } from "@/lib/auth/session";
 import { addLog } from "@/lib/logs";
+import { prescriptionInclude, toPrescription } from "@/lib/prescriptions";
 import type { Appointment, AppointmentStatus, DoctorProfile, PatientData, User, UserRole } from "@/types";
 
 // ---------- mapping database rows to the app's types ----------
@@ -41,6 +42,7 @@ const toPatientData = (row: PatientRow): PatientData => ({
 const appointmentInclude = {
   patient: { select: { name: true } },
   doctor: { select: { name: true, doctorProfile: { select: { specialization: true } } } },
+  prescription: { include: prescriptionInclude },
 } satisfies Prisma.AppointmentInclude;
 type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;
 const toAppointment = (row: AppointmentRow): Appointment => ({
@@ -54,7 +56,7 @@ const toAppointment = (row: AppointmentRow): Appointment => ({
   status: row.status,
   reason: row.reason ?? undefined,
   notes: row.notes ?? undefined,
-  prescription: row.prescription ?? undefined,
+  prescription: row.prescription ? toPrescription(row.prescription) : undefined,
 });
 
 const STATUSES: AppointmentStatus[] = ["pending", "confirmed", "cancelled", "completed", "rescheduled"];
@@ -307,7 +309,6 @@ export async function addAppointment(appointment: Omit<Appointment, "id">): Prom
       status: viewer.role === "patient" ? "pending" : status, // patients request; the doctor confirms
       reason: cleanText(appointment.reason),
       notes: viewer.role === "patient" ? null : cleanText(appointment.notes),
-      prescription: viewer.role === "patient" ? null : cleanText(appointment.prescription),
     },
     include: appointmentInclude,
   });
@@ -317,7 +318,8 @@ export async function addAppointment(appointment: Omit<Appointment, "id">): Prom
 
 /**
  * Doctors and admins can change everything; patients can only reschedule, cancel or
- * edit the reason (never the doctor's notes or prescription).
+ * edit the reason (never the doctor's notes). Prescriptions are saved separately, through
+ * savePrescription in src/lib/actions/prescriptions.ts.
  */
 export async function updateAppointment(updatedAppointment: Appointment): Promise<void> {
   const viewer = await requireUser();
@@ -337,7 +339,6 @@ export async function updateAppointment(updatedAppointment: Appointment): Promis
   } else {
     data.status = updatedAppointment.status;
     data.notes = cleanText(updatedAppointment.notes);
-    data.prescription = cleanText(updatedAppointment.prescription);
   }
   // Only admins can move an appointment to a different patient or doctor.
   if (viewer.role === "admin" && (updatedAppointment.patientId !== existing.patientId || updatedAppointment.doctorId !== existing.doctorId)) {

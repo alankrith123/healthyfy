@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, UserCircle, Mail, Phone, CalendarPlus, FileText, Edit3 } from "lucide-react";
+import { PrescriptionView } from "@/components/prescriptions/PrescriptionView";
 import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
@@ -22,7 +23,6 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [noteContent, setNoteContent] = useState("");
-  const [prescriptionContent, setPrescriptionContent] = useState("");
   const { toast } = useToast();
 
   const loadAppointments = async (doctorId: string) => {
@@ -53,15 +53,13 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
       const updatedAppt = {
         ...editingAppointment,
         notes: noteContent,
-        prescription: prescriptionContent,
       };
       try {
         await updateAppointment(updatedAppt);
         await loadAppointments(doctorUser.id);
         setEditingAppointment(null);
         setNoteContent("");
-        setPrescriptionContent("");
-        toast({title: "Note & Prescription Saved", description: "Diagnostic note and prescription have been updated."});
+        toast({title: "Note Saved", description: "The diagnostic note has been updated."});
       } catch {
         toast({title: "Error", description: "Could not save the note.", variant: "destructive"});
       }
@@ -133,13 +131,13 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
                             <p className="text-xs text-muted-foreground capitalize">Status: <span className={`font-semibold ${appt.status === 'confirmed' ? 'text-green-600' : appt.status === 'cancelled' ? 'text-red-600' : 'text-yellow-600'}`}>{appt.status}</span></p>
                         </div>
                         {/* Opens the controlled <Dialog> below (a DialogTrigger here would sit outside it and crash the page) */}
-                        <Button variant="ghost" size="icon" aria-label="Edit note and prescription" onClick={() => {setEditingAppointment(appt); setNoteContent(appt.notes || ""); setPrescriptionContent(appt.prescription || "");}}>
+                        <Button variant="ghost" size="icon" aria-label="Edit note" onClick={() => {setEditingAppointment(appt); setNoteContent(appt.notes || "");}}>
                             <Edit3 className="h-4 w-4"/>
                         </Button>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Reason: {appt.reason || "N/A"}</p>
                     {appt.notes && <p className="text-xs text-muted-foreground mt-1"><strong>Notes:</strong> {appt.notes}</p>}
-                    {appt.prescription && <p className="text-xs text-muted-foreground mt-1"><strong>Prescription:</strong> {appt.prescription}</p>}
+                    {appt.prescription && <PrescriptionView prescription={appt.prescription} compact />}
                   </li>
                 ))}
               </ul>
@@ -148,7 +146,7 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
         </Card>
       </div>
         
-      <Dialog open={!!editingAppointment} onOpenChange={(isOpen) => { if (!isOpen) { setEditingAppointment(null); setPrescriptionContent(""); } }}>
+      <Dialog open={!!editingAppointment} onOpenChange={(isOpen) => { if (!isOpen) { setEditingAppointment(null); } }}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Manage Appointment Note</DialogTitle>
@@ -160,10 +158,6 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
                 <div>
                     <Label htmlFor="notes" className="font-medium">Diagnostic Notes / Treatment Plan</Label>
                     <Textarea id="notes" value={noteContent} onChange={(e) => setNoteContent(e.target.value)} rows={4} className="mt-1"/>
-                </div>
-                <div>
-                    <Label htmlFor="prescription" className="font-medium">Prescription / Medication Instructions</Label>
-                    <Textarea id="prescription" value={prescriptionContent} onChange={(e) => setPrescriptionContent(e.target.value)} rows={3} className="mt-1"/>
                 </div>
             </div>
             <DialogFooter>

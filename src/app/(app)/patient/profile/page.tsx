@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { UserCog, Stethoscope, Edit3, Mail, Phone, CalendarDays } from 'lucide-react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
+import { PrescriptionView } from '@/components/prescriptions/PrescriptionView';
 
 export default function PatientProfilePage() {
   const { user, logout } = useAuth();
@@ -182,7 +183,7 @@ export default function PatientProfilePage() {
                       <p className="text-xs text-muted-foreground">Doctor: {appt.doctorName} ({appt.doctorSpecialization})</p>
                       <p className="text-xs text-muted-foreground">Reason: {appt.reason || "General Checkup"}</p>
                       {appt.notes && <p className="text-xs text-muted-foreground mt-1"><strong>Doctor's Notes:</strong> {appt.notes}</p>}
-                      {appt.prescription && <p className="text-xs text-muted-foreground mt-1"><strong>Prescription:</strong> {appt.prescription}</p>}
+                      {appt.prescription && <PrescriptionView prescription={appt.prescription} compact />}
                     </li>
                   ))}
               </ul>

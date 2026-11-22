@@ -37,14 +37,50 @@ const at = (offsetDays: number, hour: number) => {
   return d;
 };
 
-const appointments: { id: string; patientId: string; doctorId: string; dateTime: Date; status: AppointmentStatus; reason: string; notes?: string; prescription?: string }[] = [
-  { id: "appt001", patientId: "pat001", doctorId: "doc001", dateTime: at(-24, 10), status: "completed", reason: "Initial consultation for heart condition", notes: "Symptoms of hypertension. ECG shows normal rhythm. Started beta blockers.", prescription: "Metoprolol 25mg, once daily" },
-  { id: "appt002", patientId: "pat001", doctorId: "doc001", dateTime: at(-19, 14), status: "completed", reason: "Emergency visit for chest pain", notes: "Acute chest pain. ECG shows slight abnormality. Dosage increased.", prescription: "Metoprolol 50mg, once daily" },
+const appointments: { id: string; patientId: string; doctorId: string; dateTime: Date; status: AppointmentStatus; reason: string; notes?: string }[] = [
+  { id: "appt001", patientId: "pat001", doctorId: "doc001", dateTime: at(-24, 10), status: "completed", reason: "Initial consultation for heart condition", notes: "Symptoms of hypertension. ECG shows normal rhythm. Started beta blockers." },
+  { id: "appt002", patientId: "pat001", doctorId: "doc001", dateTime: at(-19, 14), status: "completed", reason: "Emergency visit for chest pain", notes: "Acute chest pain. ECG shows slight abnormality. Dosage increased." },
   { id: "appt003", patientId: "pat001", doctorId: "doc001", dateTime: at(3, 11), status: "confirmed", reason: "Follow-up: is the medication working?" },
-  { id: "appt004", patientId: "pat002", doctorId: "doc001", dateTime: at(-20, 10), status: "completed", reason: "Consultation for palpitations", notes: "Palpitations and mild discomfort. Holter monitor recommended.", prescription: "24-hour Holter monitor" },
+  { id: "appt004", patientId: "pat002", doctorId: "doc001", dateTime: at(-20, 10), status: "completed", reason: "Consultation for palpitations", notes: "Palpitations and mild discomfort. Holter monitor recommended." },
   { id: "appt005", patientId: "pat002", doctorId: "doc001", dateTime: at(5, 9), status: "pending", reason: "Follow-up for Holter results" },
-  { id: "appt006", patientId: "pat003", doctorId: "doc001", dateTime: at(-16, 13), status: "completed", reason: "Shortness of breath during exercise", notes: "Stress test scheduled.", prescription: "Treadmill stress test" },
+  { id: "appt006", patientId: "pat003", doctorId: "doc001", dateTime: at(-16, 13), status: "completed", reason: "Shortness of breath during exercise", notes: "Stress test scheduled." },
   { id: "appt007", patientId: "pat003", doctorId: "doc001", dateTime: at(7, 10), status: "confirmed", reason: "Review stress test results" },
+];
+
+// One prescription per completed appointment. Each item: [medicine, dosage, frequency, days, instructions?]
+type ItemTuple = [string, string, string, number, string?];
+const prescriptions: { appointmentId: string; diagnosis: string; advice: string; items: ItemTuple[] }[] = [
+  {
+    appointmentId: "appt001",
+    diagnosis: "Stage 1 hypertension",
+    advice: "Check blood pressure every morning and keep a log. Cut down on salt. Come back in 2 weeks.",
+    items: [
+      ["Metoprolol", "25 mg", "Once a day", 14, "In the morning, after breakfast"],
+      ["Aspirin", "75 mg", "Once a day", 14, "After dinner"],
+    ],
+  },
+  {
+    appointmentId: "appt002",
+    diagnosis: "Hypertension with episodic chest pain",
+    advice: "Go to the emergency room if chest pain lasts more than 15 minutes. Avoid heavy exercise until the follow-up.",
+    items: [
+      ["Metoprolol", "50 mg", "Once a day", 30, "In the morning, after breakfast"],
+      ["Aspirin", "75 mg", "Once a day", 30, "After dinner"],
+      ["Nitroglycerin", "0.4 mg", "When needed", 30, "One tablet under the tongue for chest pain"],
+    ],
+  },
+  {
+    appointmentId: "appt004",
+    diagnosis: "Palpitations, cause under investigation",
+    advice: "Wear the Holter monitor for 24 hours and note the time of any palpitations. Avoid caffeine.",
+    items: [["Propranolol", "10 mg", "Twice a day", 7, "Skip a dose if you feel dizzy"]],
+  },
+  {
+    appointmentId: "appt006",
+    diagnosis: "Exertional breathlessness",
+    advice: "Treadmill stress test booked. No caffeine for 12 hours before the test; wear comfortable shoes.",
+    items: [],
+  },
 ];
 
 async function main() {
@@ -81,8 +117,26 @@ async function main() {
   });
   await prisma.appointment.createMany({ data: appointments, skipDuplicates: true });
 
-  const counts = await Promise.all([prisma.user.count(), prisma.appointment.count()]);
-  console.log(`Seeded: ${counts[0]} users, ${counts[1]} appointments.`);
+  for (const rx of prescriptions) {
+    // Only add a demo prescription where the appointment has none yet.
+    const existing = await prisma.prescription.findUnique({ where: { appointmentId: rx.appointmentId }, select: { id: true } });
+    if (existing) continue;
+    await prisma.prescription.create({
+      data: {
+        appointmentId: rx.appointmentId,
+        diagnosis: rx.diagnosis,
+        advice: rx.advice,
+        items: {
+          create: rx.items.map(([medicine, dosage, frequency, durationDays, instructions], position) => ({
+            position, medicine, dosage, frequency, durationDays, instructions,
+          })),
+        },
+      },
+    });
+  }
+
+  const counts = await Promise.all([prisma.user.count(), prisma.appointment.count(), prisma.prescription.count()]);
+  console.log(`Seeded: ${counts[0]} users, ${counts[1]} appointments, ${counts[2]} prescriptions.`);
 }
 
 main()
