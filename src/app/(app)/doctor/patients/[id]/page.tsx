@@ -6,7 +6,8 @@ import type { User, PatientData, Appointment, DoctorProfile } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, UserCircle, Mail, Phone, CalendarPlus, FileText, Edit3 } from "lucide-react";
+import { ArrowLeft, UserCircle, Mail, Phone, CalendarPlus, FileText, Edit3, Pill } from "lucide-react";
+import { PrescriptionDialog } from "@/components/prescriptions/PrescriptionDialog";
 import { PrescriptionView } from "@/components/prescriptions/PrescriptionView";
 import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +24,7 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [noteContent, setNoteContent] = useState("");
+  const [prescribingAppointment, setPrescribingAppointment] = useState<Appointment | null>(null);
   const { toast } = useToast();
 
   const loadAppointments = async (doctorId: string) => {
@@ -138,6 +140,11 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
                     <p className="text-xs text-muted-foreground mt-1">Reason: {appt.reason || "N/A"}</p>
                     {appt.notes && <p className="text-xs text-muted-foreground mt-1"><strong>Notes:</strong> {appt.notes}</p>}
                     {appt.prescription && <PrescriptionView prescription={appt.prescription} compact />}
+                    {appt.status !== "cancelled" && (
+                      <Button variant="outline" size="sm" className="mt-2" onClick={() => setPrescribingAppointment(appt)}>
+                        <Pill className="mr-2 h-4 w-4" /> {appt.prescription ? "Edit prescription" : "Write prescription"}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -146,6 +153,12 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
         </Card>
       </div>
         
+      <PrescriptionDialog
+        appointment={prescribingAppointment}
+        onClose={() => setPrescribingAppointment(null)}
+        onChanged={() => (doctorUser ? loadAppointments(doctorUser.id) : undefined)}
+      />
+
       <Dialog open={!!editingAppointment} onOpenChange={(isOpen) => { if (!isOpen) { setEditingAppointment(null); } }}>
         <DialogContent>
             <DialogHeader>
