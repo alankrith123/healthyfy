@@ -1,6 +1,6 @@
 import type { UserRole } from "@/types";
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, CalendarDays, Users, UserCog, Settings, Stethoscope, UserPlus, ClipboardEdit } from "lucide-react";
+import { LayoutDashboard, CalendarDays, Users, UserCog, Settings, Stethoscope, UserPlus, ClipboardEdit, Pill } from "lucide-react";
 
 export type NavItem = {
   title: string;
@@ -23,6 +23,12 @@ export const navItems: NavItem[] = [
     title: "My Appointments",
     href: "/appointments",
     icon: CalendarDays,
+    roles: ["patient"],
+  },
+  {
+    title: "My Prescriptions",
+    href: "/prescriptions",
+    icon: Pill,
     roles: ["patient"],
   },
   {
