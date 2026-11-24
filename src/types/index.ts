@@ -14,6 +14,7 @@ export interface DoctorProfile {
   availability?: string; // e.g., "Mon-Fri 9am-5pm"
   bio?: string;
   profilePictureUrl?: string;
+  consultationFee?: number; // in whole rupees; the server uses 500 when a new profile doesn't set one
 }
 
 export interface PatientData {
@@ -43,6 +44,17 @@ export interface Appointment {
   reason?: string; // Symptoms or reason for visit
   notes?: string; // Doctor's notes
   prescription?: Prescription; // Written by the doctor for this appointment, if any
+  invoice?: InvoiceSummary; // Issued when the appointment is completed
+}
+
+export type InvoiceStatus = 'unpaid' | 'paid';
+
+export interface InvoiceSummary {
+  id: string;
+  number: string; // e.g. "INV-2026-00042"
+  consultationFee: number; // in whole rupees, as charged at the time
+  status: InvoiceStatus;
+  issuedAt: string; // ISO date string
 }
 
 /** One medicine line on a prescription. */

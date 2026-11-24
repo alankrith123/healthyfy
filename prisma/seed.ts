@@ -10,10 +10,10 @@ const ADMIN_PASSWORD = "adminpassword";
 const DEMO_PASSWORD = "password123";
 
 const doctors = [
-  { id: "doc001", email: "cardio@healthmatch.direct", name: "Dr. Eve Heartwell", specialization: "Cardiologist", bio: "Expert in heart-related issues.", availability: "Mon, Wed, Fri 9am-5pm" },
-  { id: "doc002", email: "derma@healthmatch.direct", name: "Dr. Adam Skinnerton", specialization: "Dermatologist", bio: "Specializes in skin conditions.", availability: "Tue, Thu 10am-6pm" },
-  { id: "doc003", email: "gp@healthmatch.direct", name: "Dr. John Citizen", specialization: "General Physician", bio: "Provides general medical care.", availability: "Mon-Fri 8am-4pm" },
-  { id: "doc004", email: "alan@healthmatch.direct", name: "Dr. Alan Smith", specialization: "Neurologist", bio: "Treats disorders of the brain and nerves.", availability: "Mon, Thu 11am-7pm" },
+  { id: "doc001", email: "cardio@healthmatch.direct", name: "Dr. Eve Heartwell", specialization: "Cardiologist", consultationFee: 800, bio: "Expert in heart-related issues.", availability: "Mon, Wed, Fri 9am-5pm" },
+  { id: "doc002", email: "derma@healthmatch.direct", name: "Dr. Adam Skinnerton", specialization: "Dermatologist", consultationFee: 600, bio: "Specializes in skin conditions.", availability: "Tue, Thu 10am-6pm" },
+  { id: "doc003", email: "gp@healthmatch.direct", name: "Dr. John Citizen", specialization: "General Physician", consultationFee: 500, bio: "Provides general medical care.", availability: "Mon-Fri 8am-4pm" },
+  { id: "doc004", email: "alan@healthmatch.direct", name: "Dr. Alan Smith", specialization: "Neurologist", consultationFee: 700, bio: "Treats disorders of the brain and nerves.", availability: "Mon, Thu 11am-7pm" },
 ];
 
 const patients = [
@@ -33,7 +33,7 @@ const symptoms = [
 const day = 24 * 60 * 60 * 1000;
 const at = (offsetDays: number, hour: number) => {
   const d = new Date(Date.now() + offsetDays * day);
-  d.setUTCHours(hour - 5, 30, 0, 0); // hour is India time (UTC+5:30)
+  d.setUTCHours(hour - 6, 30, 0, 0); // hour is India time (UTC+5:30), e.g. 10:00 IST = 04:30 UTC
   return d;
 };
 
@@ -98,7 +98,7 @@ async function main() {
       update: {},
       create: {
         id: d.id, email: d.email, name: d.name, role: "doctor", passwordHash: demoHash,
-        doctorProfile: { create: { specialization: d.specialization, bio: d.bio, availability: d.availability, profilePictureUrl: "https://placehold.co/100x100.png" } },
+        doctorProfile: { create: { specialization: d.specialization, consultationFee: d.consultationFee, bio: d.bio, availability: d.availability, profilePictureUrl: "https://placehold.co/100x100.png" } },
       },
     });
   }
@@ -135,8 +135,19 @@ async function main() {
     });
   }
 
-  const counts = await Promise.all([prisma.user.count(), prisma.appointment.count(), prisma.prescription.count()]);
-  console.log(`Seeded: ${counts[0]} users, ${counts[1]} appointments, ${counts[2]} prescriptions.`);
+  // Completed demo appointments get an invoice at their doctor's fee, numbered oldest first.
+  const feeByDoctor = new Map(doctors.map((d) => [d.id, d.consultationFee]));
+  const completed = appointments.filter((a) => a.status === "completed").sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime());
+  for (const appt of completed) {
+    await prisma.invoice.upsert({
+      where: { appointmentId: appt.id },
+      update: {},
+      create: { appointmentId: appt.id, consultationFee: feeByDoctor.get(appt.doctorId) ?? 500, issuedAt: appt.dateTime },
+    });
+  }
+
+  const counts = await Promise.all([prisma.user.count(), prisma.appointment.count(), prisma.prescription.count(), prisma.invoice.count()]);
+  console.log(`Seeded: ${counts[0]} users, ${counts[1]} appointments, ${counts[2]} prescriptions, ${counts[3]} invoices.`);
 }
 
 main()

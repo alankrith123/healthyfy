@@ -51,6 +51,7 @@ model DoctorProfile {
   availability      String?
   bio               String?
   profilePictureUrl String?
+  consultationFee   Int     @default(500) // in whole rupees
 
   @@index([specialization])
 }
@@ -85,6 +86,7 @@ model Appointment {
   reason       String?
   notes        String?
   prescription Prescription?
+  invoice      Invoice?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
@@ -117,6 +119,23 @@ model PrescriptionItem {
   instructions   String? // e.g. "After food"
 
   @@index([prescriptionId])
+}
+
+enum InvoiceStatus {
+  unpaid
+  paid
+}
+
+// Issued once, when an appointment is completed. The fee is copied here so a later
+// change to the doctor's fee never alters an invoice that was already issued.
+model Invoice {
+  id              String        @id @default(cuid())
+  seq             Int           @unique @default(autoincrement()) // the running number shown on the invoice
+  appointmentId   String        @unique
+  appointment     Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  consultationFee Int // in whole rupees, as charged at the time
+  status          InvoiceStatus @default(unpaid)
+  issuedAt        DateTime      @default(now())
 }
 
 model SystemLog {

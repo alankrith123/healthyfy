@@ -11,6 +11,8 @@ import { prisma } from "@/lib/db";
 import { requireUser, AuthError } from "@/lib/auth/session";
 import { addLog } from "@/lib/logs";
 import { prescriptionInclude, toPrescription } from "@/lib/prescriptions";
+import { ensureInvoice, toInvoiceSummary } from "@/lib/invoices";
+import { MAX_CONSULTATION_FEE } from "@/lib/money";
 import type { Appointment, AppointmentStatus, DoctorProfile, PatientData, User, UserRole } from "@/types";
 
 // ---------- mapping database rows to the app's types ----------
@@ -24,6 +26,7 @@ const toDoctorProfile = (row: DoctorProfileRow): DoctorProfile => ({
   availability: row.availability ?? undefined,
   bio: row.bio ?? undefined,
   profilePictureUrl: row.profilePictureUrl ?? undefined,
+  consultationFee: row.consultationFee,
 });
 
 const patientInclude = { symptoms: { orderBy: { date: "asc" } } } satisfies Prisma.PatientProfileInclude;
@@ -43,6 +46,7 @@ const appointmentInclude = {
   patient: { select: { name: true } },
   doctor: { select: { name: true, doctorProfile: { select: { specialization: true } } } },
   prescription: { include: prescriptionInclude },
+  invoice: true,
 } satisfies Prisma.AppointmentInclude;
 type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;
 const toAppointment = (row: AppointmentRow): Appointment => ({
@@ -57,6 +61,7 @@ const toAppointment = (row: AppointmentRow): Appointment => ({
   reason: row.reason ?? undefined,
   notes: row.notes ?? undefined,
   prescription: row.prescription ? toPrescription(row.prescription) : undefined,
+  invoice: row.invoice ? toInvoiceSummary(row.invoice) : undefined,
 });
 
 const STATUSES: AppointmentStatus[] = ["pending", "confirmed", "cancelled", "completed", "rescheduled"];
@@ -167,11 +172,20 @@ export async function getDoctorsBySpecialization(specialization: string): Promis
 }
 
 function doctorProfileData(profile: DoctorProfile) {
+  // Left out when not given, so a new profile gets the default fee and an existing one keeps its own.
+  let consultationFee: number | undefined;
+  if (profile.consultationFee !== undefined && profile.consultationFee !== null) {
+    consultationFee = Number(profile.consultationFee);
+    if (!Number.isInteger(consultationFee) || consultationFee < 0 || consultationFee > MAX_CONSULTATION_FEE) {
+      throw new Error(`Consultation fee must be a whole number of rupees between 0 and ${MAX_CONSULTATION_FEE}.`);
+    }
+  }
   return {
     specialization: profile.specialization.trim(),
     availability: cleanText(profile.availability, 200),
     bio: cleanText(profile.bio, 2000),
     profilePictureUrl: cleanText(profile.profilePictureUrl, 500),
+    consultationFee,
   };
 }
 
@@ -313,6 +327,9 @@ export async function addAppointment(appointment: Omit<Appointment, "id">): Prom
     include: appointmentInclude,
   });
   await addLog(`Appointment booked: ${created.patient.name} with ${created.doctor.name}`, viewer.id);
+  if (created.status === "completed") {
+    return toAppointment({ ...created, invoice: await ensureInvoice(created.id) });
+  }
   return toAppointment(created);
 }
 
@@ -354,6 +371,8 @@ export async function updateAppointment(updatedAppointment: Appointment): Promis
   if (data.status !== existing.status) {
     await addLog(`Appointment ${existing.patient.name} / ${existing.doctor.name}: ${existing.status} → ${data.status}`, viewer.id);
   }
+  // Completing an appointment issues its invoice (at the doctor's fee right now).
+  if (data.status === "completed") await ensureInvoice(existing.id);
 }
 
 export async function cancelAppointment(appointmentId: string): Promise<void> {
