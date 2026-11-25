@@ -14,6 +14,7 @@ import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Label } from "@/components/ui/label";
+import { formatINR, MAX_CONSULTATION_FEE } from "@/lib/money";
 
 const doctorFormSchema = z.object({
   id: z.string().optional(), // For editing
@@ -23,6 +24,11 @@ const doctorFormSchema = z.object({
   specialization: z.string().min(2, "Specialization is required"),
   bio: z.string().optional(),
   availability: z.string().optional(),
+  consultationFee: z.coerce
+    .number({ invalid_type_error: "Enter the fee in rupees" })
+    .int("Use whole rupees")
+    .min(0, "The fee can't be negative")
+    .max(MAX_CONSULTATION_FEE, `The fee can't be more than ${formatINR(MAX_CONSULTATION_FEE)}`),
 });
 type DoctorFormValues = z.infer<typeof doctorFormSchema>;
 
@@ -35,7 +41,7 @@ export default function AdminManageDoctorsPage() {
   
   const form = useForm<DoctorFormValues>({
     resolver: zodResolver(doctorFormSchema),
-    defaultValues: { name: "", email: "", specialization: "", bio: "", availability: "" },
+    defaultValues: { name: "", email: "", specialization: "", bio: "", availability: "", consultationFee: 500 },
   });
 
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function AdminManageDoctorsPage() {
         if (data.password) updatedUser.password = data.password; // Update password if provided (hashed on the server)
         await updateUser(updatedUser);
 
-        const updatedProfile = { ...editingDoctor.profile, userId: editingDoctor.id, specialization: data.specialization, bio: data.bio, availability: data.availability };
+        const updatedProfile = { ...editingDoctor.profile, userId: editingDoctor.id, specialization: data.specialization, bio: data.bio, availability: data.availability, consultationFee: data.consultationFee };
         await updateDoctorProfile(updatedProfile);
         toast({ title: "Success", description: "Doctor updated successfully." });
       } else { // Adding new doctor
@@ -77,7 +83,7 @@ export default function AdminManageDoctorsPage() {
           return;
         }
         const newUser = await addDataUser({ name: data.name, email: data.email, password: data.password, role: 'doctor' });
-        await addDataDoctorProfile({ userId: newUser.id, specialization: data.specialization, bio: data.bio, availability: data.availability });
+        await addDataDoctorProfile({ userId: newUser.id, specialization: data.specialization, bio: data.bio, availability: data.availability, consultationFee: data.consultationFee });
         toast({ title: "Success", description: "Doctor added successfully." });
       }
       await loadDoctors();
@@ -97,7 +103,8 @@ export default function AdminManageDoctorsPage() {
       email: doctor.email,
       specialization: doctor.profile?.specialization || "",
       bio: doctor.profile?.bio || "",
-      availability: doctor.profile?.availability || ""
+      availability: doctor.profile?.availability || "",
+      consultationFee: doctor.profile?.consultationFee ?? 500,
       // Password is not pre-filled for security
     });
     setIsFormOpen(true);
@@ -105,7 +112,7 @@ export default function AdminManageDoctorsPage() {
   
   const handleAddNew = () => {
     setEditingDoctor(null);
-    form.reset({ name: "", email: "", specialization: "", bio: "", availability: "" });
+    form.reset({ name: "", email: "", specialization: "", bio: "", availability: "", consultationFee: 500 });
     setIsFormOpen(true);
   };
 
@@ -143,6 +150,7 @@ export default function AdminManageDoctorsPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Specialization</TableHead>
+                  <TableHead>Fee</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -153,6 +161,7 @@ export default function AdminManageDoctorsPage() {
                       <TableCell className="font-medium">{doctor.name}</TableCell>
                       <TableCell>{doctor.email}</TableCell>
                       <TableCell>{doctor.profile?.specialization || 'N/A'}</TableCell>
+                      <TableCell>{doctor.profile?.consultationFee !== undefined ? formatINR(doctor.profile.consultationFee) : 'N/A'}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button variant="outline" size="sm" onClick={() => handleEdit(doctor)}>
                           <Edit3 className="mr-1 h-4 w-4" /> Edit
@@ -177,7 +186,7 @@ export default function AdminManageDoctorsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">No doctors found.</TableCell>
+                    <TableCell colSpan={5} className="h-24 text-center">No doctors found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -220,6 +229,11 @@ export default function AdminManageDoctorsPage() {
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="availability" className="text-right">Availability</Label>
               <Input id="availability" {...form.register("availability")} className="col-span-3" placeholder="e.g., Mon-Fri 9am-5pm" />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="consultationFee" className="text-right">Fee (₹)</Label>
+              <Input id="consultationFee" type="number" min={0} max={MAX_CONSULTATION_FEE} step={1} {...form.register("consultationFee")} className="col-span-3" />
+              {form.formState.errors.consultationFee && <p className="col-span-4 text-right text-sm text-destructive">{form.formState.errors.consultationFee.message}</p>}
             </div>
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>

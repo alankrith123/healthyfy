@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Stethoscope, Edit3, Save, Mail, Briefcase, CalendarClock } from "lucide-react";
+import { Stethoscope, Edit3, Save, Mail, Briefcase, CalendarClock, IndianRupee } from "lucide-react";
+import { formatINR, MAX_CONSULTATION_FEE } from "@/lib/money";
 import { useToast } from "@/hooks/use-toast";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +24,11 @@ const profileSchema = z.object({
   specialization: z.string().min(2, "Specialization is required"),
   bio: z.string().optional(),
   availability: z.string().optional(),
+  consultationFee: z.coerce
+    .number({ invalid_type_error: "Enter the fee in rupees" })
+    .int("Use whole rupees")
+    .min(0, "The fee can't be negative")
+    .max(MAX_CONSULTATION_FEE, `The fee can't be more than ${formatINR(MAX_CONSULTATION_FEE)}`),
   profilePictureUrl: z.string().url().optional().or(z.literal('')),
 });
 
@@ -48,6 +54,7 @@ export default function DoctorProfilePage() {
           specialization: profile?.specialization || "",
           bio: profile?.bio || "",
           availability: profile?.availability || "",
+          consultationFee: profile?.consultationFee ?? 500,
           profilePictureUrl: profile?.profilePictureUrl || "",
         });
       }).catch((error) => console.error("Failed to load profile:", error));
@@ -68,6 +75,7 @@ export default function DoctorProfilePage() {
         specialization: data.specialization,
         bio: data.bio,
         availability: data.availability,
+        consultationFee: data.consultationFee,
         profilePictureUrl: data.profilePictureUrl || currentProfile.profilePictureUrl // Keep old if new is empty
     };
     try {
@@ -137,6 +145,12 @@ export default function DoctorProfilePage() {
                <div>
                 <Label htmlFor="availability"><CalendarClock className="inline mr-2 h-4 w-4 text-muted-foreground"/>Availability</Label>
                 {isEditing ? <Input id="availability" {...form.register("availability")} placeholder="e.g., Mon, Wed, Fri 9am-5pm"/> : <p className="text-lg p-2">{doctorProfile.availability || "Not specified"}</p>}
+              </div>
+              <div>
+                <Label htmlFor="consultationFee"><IndianRupee className="inline mr-2 h-4 w-4 text-muted-foreground"/>Consultation Fee (₹)</Label>
+                {isEditing ? <Input id="consultationFee" type="number" min={0} max={MAX_CONSULTATION_FEE} step={1} {...form.register("consultationFee")} /> : <p className="text-lg p-2">{formatINR(doctorProfile.consultationFee ?? 500)} per appointment</p>}
+                {form.formState.errors.consultationFee && <p className="text-sm text-destructive">{form.formState.errors.consultationFee.message}</p>}
+                {isEditing && <p className="text-xs text-muted-foreground mt-1">Used on invoices for appointments you complete from now on. Invoices already issued don't change.</p>}
               </div>
               <div>
                 <Label htmlFor="bio">Professional Bio</Label>
