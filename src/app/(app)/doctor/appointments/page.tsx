@@ -14,13 +14,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { format, parseISO } from "date-fns";
 import Link from "next/link";
+import { InvoiceLink } from "@/components/invoices/InvoiceLink";
 
 const DoctorAppointmentCard: React.FC<{ 
     appointment: Appointment; 
     onConfirm: (appointmentId: string) => void; 
     onCancel: (appointmentId: string) => void;
     onAddNotes: (appointmentId: string, notes: string) => void;
-}> = ({ appointment, onConfirm, onCancel, onAddNotes }) => {
+    onComplete: (appointmentId: string) => void;
+}> = ({ appointment, onConfirm, onCancel, onAddNotes, onComplete }) => {
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [notes, setNotes] = useState(appointment.notes || "");
   const patient = { name: appointment.patientName }; // the server includes the patient's name with each appointment
@@ -64,6 +66,18 @@ const DoctorAppointmentCard: React.FC<{
         {appointment.status === "pending" && (
           <Button variant="default" size="sm" onClick={() => onConfirm(appointment.id)}><CheckCircle className="mr-2 h-4 w-4"/>Confirm</Button>
         )}
+        {appointment.status === "confirmed" && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="default" size="sm"><CheckCircle className="mr-2 h-4 w-4"/>Mark completed</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader><AlertDialogTitle>Mark as completed?</AlertDialogTitle><AlertDialogDescription>This closes the appointment with {patient?.name} and issues their invoice at your current consultation fee.</AlertDialogDescription></AlertDialogHeader>
+              <AlertDialogFooter><AlertDialogCancel>Not yet</AlertDialogCancel><AlertDialogAction onClick={() => onComplete(appointment.id)}>Mark completed</AlertDialogAction></AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+        <InvoiceLink appointment={appointment} />
         {(appointment.status === "confirmed" || appointment.status === "pending") && (
            <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -162,6 +176,7 @@ export default function DoctorAppointmentsPage() {
                     onConfirm={(id) => handleStatusUpdate(id, "confirmed")}
                     onCancel={(id) => handleStatusUpdate(id, "cancelled")}
                     onAddNotes={(id, newNotes) => handleStatusUpdate(id, app.status, newNotes)} // status doesn't change here
+                    onComplete={(id) => handleStatusUpdate(id, "completed")}
                 />
               ))}
             </div>
@@ -177,6 +192,7 @@ export default function DoctorAppointmentsPage() {
                     onConfirm={(id) => {}} // Should not happen for past
                     onCancel={(id) => {}} // Should not happen for past
                     onAddNotes={(id, newNotes) => handleStatusUpdate(id, app.status, newNotes)}
+                    onComplete={(id) => handleStatusUpdate(id, "completed")} // a confirmed appointment whose time has passed
                 />
               ))}
             </div>

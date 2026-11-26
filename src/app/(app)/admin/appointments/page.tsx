@@ -15,6 +15,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { format, parseISO } from "date-fns";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { InvoiceLink } from "@/components/invoices/InvoiceLink";
 
 export default function AdminManageAppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -202,6 +203,7 @@ export default function AdminManageAppointmentsPage() {
                       <TableCell>{app.doctorSpecialization || 'N/A'}</TableCell>
                       <TableCell><Badge variant={statusVariantMap[app.status] || 'default'} className="capitalize">{app.status}</Badge></TableCell>
                       <TableCell className="text-right">
+                        <InvoiceLink appointment={app} className="mr-2" />
                         <Button variant="outline" size="sm" onClick={() => handleEditAppointment(app)}>
                           <Edit3 className="mr-1 h-4 w-4" /> Edit
                         </Button>

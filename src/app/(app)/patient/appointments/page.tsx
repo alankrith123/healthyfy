@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { CalendarDays, CheckCircle, XCircle, Clock, RefreshCw, Edit, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { InvoiceLink } from "@/components/invoices/InvoiceLink";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -66,6 +67,11 @@ const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appoi
         <p className="text-sm text-muted-foreground mb-1"><strong>Reason:</strong> {appointment.reason || "General Checkup"}</p>
         {appointment.notes && <p className="text-sm text-muted-foreground"><strong>Notes:</strong> {appointment.notes}</p>}
       </CardContent>
+      {appointment.invoice && (
+        <CardFooter className="flex justify-end gap-2">
+          <InvoiceLink appointment={appointment} />
+        </CardFooter>
+      )}
       {(appointment.status === "confirmed" || appointment.status === "pending") && (
         <CardFooter className="flex justify-end gap-2">
            <AlertDialog open={showRescheduleModal} onOpenChange={setShowRescheduleModal}>
