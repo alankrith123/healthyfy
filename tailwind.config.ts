@@ -18,8 +18,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        body: ['PT Sans', 'sans-serif'],
-        headline: ['PT Sans', 'sans-serif'],
+        // "Rupee Sign" (defined in globals.css) only covers the ₹ character; see the note there.
+        body: ['Rupee Sign', 'PT Sans', 'sans-serif'],
+        headline: ['Rupee Sign', 'PT Sans', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
