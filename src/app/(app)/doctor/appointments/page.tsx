@@ -63,7 +63,7 @@ const DoctorAppointmentCard: React.FC<{
         {appointment.notes && <p className="text-sm text-muted-foreground"><strong>Notes:</strong> {appointment.notes}</p>}
       </CardContent>
       <CardFooter className="flex justify-end gap-2 flex-wrap">
-        {appointment.status === "pending" && (
+        {(appointment.status === "pending" || appointment.status === "rescheduled") && (
           <Button variant="default" size="sm" onClick={() => onConfirm(appointment.id)}><CheckCircle className="mr-2 h-4 w-4"/>Confirm</Button>
         )}
         {appointment.status === "confirmed" && (
@@ -78,7 +78,7 @@ const DoctorAppointmentCard: React.FC<{
           </AlertDialog>
         )}
         <InvoiceLink appointment={appointment} />
-        {(appointment.status === "confirmed" || appointment.status === "pending") && (
+        {(appointment.status === "confirmed" || appointment.status === "pending" || appointment.status === "rescheduled") && (
            <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive" size="sm"><XCircle className="mr-2 h-4 w-4"/>Cancel</Button>

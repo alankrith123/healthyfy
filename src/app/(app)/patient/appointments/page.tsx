@@ -72,7 +72,7 @@ const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appoi
           <InvoiceLink appointment={appointment} />
         </CardFooter>
       )}
-      {(appointment.status === "confirmed" || appointment.status === "pending") && (
+      {(appointment.status === "confirmed" || appointment.status === "pending" || appointment.status === "rescheduled") && (
         <CardFooter className="flex justify-end gap-2">
            <AlertDialog open={showRescheduleModal} onOpenChange={setShowRescheduleModal}>
             <AlertDialogTrigger asChild>
