@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { Loading } from '@/components/ui/loading';
 import { fadeIn, slideIn, hoverEffects } from '@/lib/animations';
 import { cn } from '@/lib/utils';
+import { withDr } from "@/lib/utils";
 
 const symptomSchema = z.object({
   symptoms: z.string().min(10, { message: "Please describe your symptoms in at least 10 characters." }),
@@ -115,7 +116,7 @@ export function SymptomForm() {
       toast({
         title: "Symptoms Submitted Successfully",
         description: assignedDoctor 
-          ? `You've been matched with Dr. ${assignedDoctor.doctorName} (${specialistType}). An appointment has been requested.`
+          ? `You've been matched with ${withDr(assignedDoctor.doctorName)} (${specialistType}). An appointment has been requested.`
           : `We've logged your symptoms. Our AI suggests a ${specialistType}. We'll notify you when a doctor is assigned.`,
       });
       reset();
@@ -206,7 +207,7 @@ export function SymptomForm() {
                 <h3 className="text-lg font-semibold text-green-700 flex items-center">
                   <Stethoscope className="mr-2 h-5 w-5" /> Doctor Assigned!
                 </h3>
-                <p>You have been preliminarily matched with <strong>Dr. {matchResult.assignedDoctor.doctorName}</strong>, a {matchResult.assignedDoctor.specialization}.</p>
+                <p>You have been preliminarily matched with <strong>{withDr(matchResult.assignedDoctor.doctorName)}</strong>, a {matchResult.assignedDoctor.specialization}.</p>
                 <p className="mt-1">A new appointment request has been created for you. Please check your appointments page to confirm details.</p>
                 <div className="mt-3 flex gap-2">
                   <Button asChild className={hoverEffects.lift}>

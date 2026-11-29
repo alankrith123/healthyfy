@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { CalendarDays, Users, ListChecks, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { withDr } from "@/lib/utils";
 
 export default function DoctorDashboardPage() {
   const { user } = useAuth();
@@ -42,7 +43,7 @@ export default function DoctorDashboardPage() {
     <div className="space-y-6">
       <Card className="shadow-md">
         <CardHeader>
-          <CardTitle className="font-headline text-3xl">Welcome, Dr. {user.name}!</CardTitle>
+          <CardTitle className="font-headline text-3xl">Welcome, {withDr(user.name)}!</CardTitle>
           <CardDescription>Your dashboard for managing patients and appointments.</CardDescription>
         </CardHeader>
       </Card>

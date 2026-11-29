@@ -16,6 +16,7 @@ import { format, parseISO } from "date-fns";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { InvoiceLink } from "@/components/invoices/InvoiceLink";
+import { withDr } from "@/lib/utils";
 
 export default function AdminManageAppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -91,7 +92,7 @@ export default function AdminManageAppointmentsPage() {
             <DialogHeader>
                 <DialogTitle>Edit Appointment</DialogTitle>
                 <DialogDescription>
-                    Patient: {appointment.patientName} with Dr. {appointment.doctorName}
+                    Patient: {appointment.patientName} with {withDr(appointment.doctorName)}
                 </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">

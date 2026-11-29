@@ -15,6 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Label } from "@/components/ui/label";
 import { formatINR, MAX_CONSULTATION_FEE } from "@/lib/money";
+import { withDr } from "@/lib/utils";
 
 const doctorFormSchema = z.object({
   id: z.string().optional(), // For editing
@@ -173,7 +174,7 @@ export default function AdminManageDoctorsPage() {
                           <AlertDialogContent>
                             <AlertDialogHeader>
                               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                              <AlertDialogDescription>This will permanently remove Dr. {doctor.name} and all their data. This action cannot be undone.</AlertDialogDescription>
+                              <AlertDialogDescription>This will permanently remove {withDr(doctor.name)} and all their data. This action cannot be undone.</AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                               <AlertDialogCancel>Cancel</AlertDialogCancel>
