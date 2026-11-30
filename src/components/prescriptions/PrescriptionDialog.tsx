@@ -144,7 +144,7 @@ export function PrescriptionDialog({ appointment, onClose, onChanged }: Props) {
             <Label>Medicines</Label>
             {rows.length === 0 && <p className="text-sm text-muted-foreground">No medicines. Add one, or save advice only.</p>}
             {rows.map((row, index) => (
-              <div key={row.key} data-testid="rx-row" className="grid grid-cols-2 gap-2 rounded-md border p-2 md:grid-cols-[2fr_1fr_1.4fr_0.8fr_2fr_auto]">
+              <div key={row.key} data-testid="rx-row" className="grid grid-cols-2 gap-2 rounded-md border p-2 md:grid-cols-[1.8fr_1fr_1.8fr_0.7fr_1.8fr_auto]">
                 <Input aria-label={`Medicine ${index + 1} name`} placeholder="Medicine" value={row.medicine} maxLength={LIMITS.medicine} onChange={(e) => updateRow(row.key, { medicine: e.target.value })} />
                 <Input aria-label={`Medicine ${index + 1} dosage`} placeholder="Dosage, e.g. 500 mg" value={row.dosage} maxLength={LIMITS.dosage} onChange={(e) => updateRow(row.key, { dosage: e.target.value })} />
                 <Select value={row.frequency} onValueChange={(frequency) => updateRow(row.key, { frequency })}>
