@@ -15,6 +15,7 @@ export function toInvoiceSummary(row: Invoice): InvoiceSummary {
     consultationFee: row.consultationFee,
     status: row.status,
     issuedAt: row.issuedAt.toISOString(),
+    paidAt: row.paidAt?.toISOString(),
   };
 }
 

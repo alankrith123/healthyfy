@@ -136,6 +136,12 @@ model Invoice {
   consultationFee Int // in whole rupees, as charged at the time
   status          InvoiceStatus @default(unpaid)
   issuedAt        DateTime      @default(now())
+
+  // Online payment (Razorpay). The order is created when the patient clicks "Pay";
+  // the payment id and time are stored once Razorpay's signature has been verified.
+  razorpayOrderId   String?   @unique
+  razorpayPaymentId String?   @unique
+  paidAt            DateTime?
 }
 
 model SystemLog {

@@ -55,6 +55,7 @@ export interface InvoiceSummary {
   consultationFee: number; // in whole rupees, as charged at the time
   status: InvoiceStatus;
   issuedAt: string; // ISO date string
+  paidAt?: string; // ISO date string, once paid
 }
 
 /** One medicine line on a prescription. */
