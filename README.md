@@ -1,182 +1,131 @@
-# Health Service Portal
+# Healthyfy
 
-A modern healthcare platform that connects patients with healthcare professionals, manages appointments, and provides comprehensive health management tools.
+A healthcare portal with three kinds of users. Patients describe their symptoms and are matched to the right kind of specialist by AI, then manage appointments, prescriptions and invoices. Doctors run their appointments and write prescriptions. Admins manage doctors, patients and appointments.
+
+Inside the app the product is called **HealthMatch Direct**.
+
+> This is a portfolio project with demo data. It is not meant for real medical use.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![AI specialist matching](docs/screenshots/ai-specialist-match.png) <br> **Symptoms in, specialist out.** Gemini reads the symptoms, suggests a specialist, and an appointment is requested with a matching doctor. | ![Prescription form](docs/screenshots/doctor-prescription-form.png) <br> **Prescriptions.** Doctors add medicines with dosage, frequency and duration. |
+| ![Patient prescriptions](docs/screenshots/patient-prescriptions.png) <br> **Prescription history** for the patient. | ![Invoice PDF](docs/screenshots/invoice-pdf.png) <br> **Invoice PDF**, generated on the server when an appointment is completed. |
+| ![Doctor appointments](docs/screenshots/doctor-appointments.png) <br> **Doctor's appointments:** confirm, cancel, add notes, mark completed. | ![Admin doctors](docs/screenshots/admin-doctors.png) <br> **Admin:** manage doctors and their consultation fees. |
 
 ## Features
 
-### Patient Features
-- **Smart Doctor Matching**: AI-powered system to match patients with the right specialists based on symptoms
-- **Appointment Management**: Schedule, reschedule, and manage appointments with ease
-- **Medical Records**: Secure access to medical history, prescriptions, and test results
-- **Health Tracking**: Monitor health metrics and track progress over time
-- **Patient Dashboard**: Comprehensive view of appointments, medical history, and health status
-- **Doctor Reviews**: Rate and review healthcare providers
-- **Health Education**: Access to medical articles and health tips
-- **Community Support**: Connect with other patients through forums
+**Patients**
+- Describe symptoms in plain words; Google Gemini suggests the type of specialist and gives first advice
+- An appointment is requested automatically with a doctor of that specialty
+- Reschedule or cancel appointments
+- See every prescription written for them: diagnosis, medicines, dosage, duration, advice
+- Download a PDF invoice for each completed appointment
 
-### Doctor Features
-- **Patient Queue Management**: Efficiently manage patient appointments and schedules
-- **Medical Records Access**: Quick access to patient history and records
-- **Prescription Management**: Digital prescription system
-- **Performance Analytics**: Track patient outcomes and satisfaction
-- **Availability Management**: Set and manage availability schedules
-- **Patient Communication**: Secure messaging system with patients
+**Doctors**
+- Confirm, cancel and complete appointments, and add diagnostic notes
+- See assigned patients with their symptom history
+- Write, edit and delete prescriptions
+- Edit their own profile, availability and consultation fee
 
-### Admin Features
-- **Analytics Dashboard**: Comprehensive view of system usage and performance
-- **User Management**: Manage patients, doctors, and staff accounts
-- **Content Management**: Manage health articles and educational content
-- **System Monitoring**: Track system performance and usage patterns
+**Admins**
+- Add, edit and remove doctors; remove patients
+- Reassign a patient to another doctor, and edit any appointment
+- System log of logins, signups, appointment changes and prescriptions
 
-## Tech Stack
+## How it is built
 
-- **Frontend**: Next.js 14, React, TypeScript
-- **Styling**: Tailwind CSS, Radix UI
-- **State Management**: React Context
-- **Authentication**: NextAuth.js
-- **Database**: PostgreSQL
-- **AI Integration**: Google AI API for doctor matching
-- **Testing**: Jest, React Testing Library
+| Area | What is used |
+|---|---|
+| Framework | Next.js 15 (App Router, Server Actions), React 18, TypeScript |
+| UI | Tailwind CSS, Radix UI components (shadcn/ui), react-hook-form |
+| Database | PostgreSQL with Prisma (migrations and a seed script) |
+| Login | Passwords hashed with bcrypt; a signed JWT kept in an httpOnly cookie (jose) |
+| Validation | zod, on the server |
+| AI | Google Gemini API |
+| PDF | pdf-lib |
 
-## Prerequisites
+A few things worth pointing out:
 
-- Node.js 18.x or higher
-- PostgreSQL 14.x or higher
-- npm or yarn package manager
-- Git
+- **Permissions are checked on the server, twice.** Middleware keeps each role inside its own area (`/patient`, `/doctor`, `/admin`), and every server action checks again who is calling. A patient can only read their own records; a doctor can only touch their own appointments and prescriptions.
+- **Invoices don't change after they are issued.** The consultation fee is copied onto the invoice when the appointment is completed, so a doctor changing their fee later doesn't alter old invoices.
+- **Schema changes keep existing data.** For example, the migration that introduced structured prescriptions copies the old free-text prescriptions into the new tables before removing the old column.
+- **The AI call has a fallback.** Models are tried in order with a time limit, so a retired or overloaded model doesn't break symptom matching. If none answers, the patient is sent to a general physician.
 
-## Installation
+## Running it locally
 
-1. Clone the repository:
+You need Node.js 20 or newer and a PostgreSQL database. A free [Neon](https://neon.tech) database works well.
+
 ```bash
-git clone https://github.com/yourusername/health-service-portal.git
-cd health-service-portal
-```
-
-2. Install dependencies:
-```bash
+git clone https://github.com/alankrith123/healthyfy.git
+cd healthyfy
 npm install
-```
-
-3. Set up environment variables:
-```bash
-cp .env.example .env.local
-```
-Edit `.env.local` with your configuration:
-```
-DATABASE_URL=postgresql://user:password@localhost:5432/health_portal
-NEXTAUTH_SECRET=your-secret-key
-NEXTAUTH_URL=http://localhost:3000
-GOOGLE_AI_API_KEY=your-google-ai-api-key
-```
-
-4. Set up the database:
-```bash
-npm run db:migrate
-```
-
-5. Start the development server:
-```bash
+cp .env.example .env.local    # then fill in the values below
+npm run db:deploy             # create the tables
+npm run db:seed               # add demo doctors, patients and appointments
 npm run dev
 ```
 
-The application will be available at `http://localhost:3000`
+Open http://localhost:9002.
 
-## Sample Accounts
+### Environment variables (`.env.local`)
 
-For demonstration purposes, the following sample accounts are pre-configured with appointments and interactions:
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string. On Neon, use the pooled one. |
+| `DIRECT_URL` | Direct connection string, used for migrations. On Neon it is the same string without `-pooler` in the host. For a local database, use the same value as `DATABASE_URL`. |
+| `SESSION_SECRET` | Any random string of 32 or more characters. It signs the login cookie. |
+| `GOOGLE_API_KEY` | A Google AI Studio key, for symptom matching. |
+| `GEMINI_MODEL` | Optional. A Gemini model name to try first. |
 
-### Sample Patient Account
-- **Email**: patient@healthmatch.direct
-- **Password**: patient123
-- **Name**: Sarah Johnson
-- **Role**: Patient
+### Demo logins
 
-### Sample Doctor Account
-- **Email**: cardio@healthmatch.direct
-- **Password**: password123
-- **Name**: Dr. Eve Heartwell
-- **Role**: Doctor
-- **Specialization**: Cardiologist
+Available after `npm run db:seed`:
 
-### Sample Interactions
-The sample accounts have the following pre-configured interactions:
+| Role | Email | Password |
+|---|---|---|
+| Patient | `patient@healthmatch.direct` | `password123` |
+| Doctor (cardiologist) | `cardio@healthmatch.direct` | `password123` |
+| Doctor (dermatologist) | `derma@healthmatch.direct` | `password123` |
+| Admin | `admin@healthmatch.direct` | `adminpassword` |
 
-1. **Appointments**:
-   - Initial Consultation (Completed)
-     - Date: 2024-03-15
-     - Status: Completed
-     - Notes: Initial assessment of heart condition
-     - Prescription: Beta blockers prescribed
-   
-   - Follow-up Appointment (Scheduled)
-     - Date: 2024-04-01
-     - Status: Scheduled
-     - Reason: Medication effectiveness check
-   
-   - Emergency Visit (Completed)
-     - Date: 2024-03-20
-     - Status: Completed
-     - Notes: Chest pain evaluation
-     - Prescription: Updated medication dosage
+### Scripts
 
-2. **Medical History**:
-   - Diagnosed with mild hypertension
-   - Regular blood pressure monitoring
-   - ECG results from initial consultation
-   - Medication history with beta blockers
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server on port 9002 |
+| `npm run build` / `npm start` | Build and run for production |
+| `npm run typecheck` | Run the TypeScript compiler without emitting files |
+| `npm run db:deploy` | Apply migrations to the database |
+| `npm run db:migrate` | Create a new migration after changing `prisma/schema.prisma` |
+| `npm run db:seed` | Add the demo data (safe to run more than once) |
+| `npm run db:studio` | Browse the database with Prisma Studio |
 
-3. **Communication**:
-   - Multiple secure messages between patient and doctor
-   - Appointment scheduling discussions
-   - Medication adjustment queries
-   - Test result discussions
-
-To test the system:
-1. Log in as the patient to view appointments, medical history, and communicate with the doctor
-2. Log in as the doctor to manage appointments, view patient records, and respond to messages
-3. Try scheduling new appointments and sending messages between accounts
-
-## Development
-
-### Available Scripts
-
-- `npm run dev`: Start development server
-- `npm run build`: Build for production
-- `npm start`: Start production server
-- `npm run lint`: Run ESLint
-- `npm run test`: Run tests
-- `npm run db:migrate`: Run database migrations
-- `npm run db:seed`: Seed the database with sample data
-
-### Project Structure
+## Project layout
 
 ```
+prisma/
+  schema.prisma        database tables
+  migrations/          one folder per schema change
+  seed.ts              demo data
 src/
-├── app/              # Next.js app directory
-├── components/       # React components
-│   ├── ui/          # UI components
-│   ├── patient/     # Patient-specific components
-│   ├── doctor/      # Doctor-specific components
-│   └── admin/       # Admin-specific components
-├── lib/             # Utility functions and configurations
-├── hooks/           # Custom React hooks
-├── types/           # TypeScript type definitions
-└── styles/          # Global styles
+  app/
+    (app)/patient/     patient pages
+    (app)/doctor/      doctor pages
+    (app)/admin/       admin pages
+    api/invoices/      invoice PDF download
+  ai/flows/            Gemini specialist matching
+  components/          UI, prescription and invoice components
+  lib/
+    actions/           server actions (login, prescriptions)
+    auth/              session cookie and permission helpers
+    dataService.ts     server actions for users, appointments, patient data
+    invoice-pdf.ts     builds the invoice PDF
+  middleware.ts        keeps each role inside its own area
 ```
 
-## Contributing
+## Planned next
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Support
-
-For support, email support@healthportal.com or join our Slack channel.
+- Online payment of invoices (Razorpay, test mode)
+- Email for appointment confirmations and reminders
