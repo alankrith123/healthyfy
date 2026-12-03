@@ -11,12 +11,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { CalendarDays, CheckCircle, XCircle, Clock, RefreshCw, Edit, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceLink } from "@/components/invoices/InvoiceLink";
+import { PayInvoiceButton } from "@/components/invoices/PayInvoiceButton";
+import { isOnlinePaymentEnabled } from "@/lib/actions/payments";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 
-const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appointmentId: string, newDateTime: string) => void; onCancel: (appointmentId: string) => void }> = ({ appointment, onReschedule, onCancel }) => {
+const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appointmentId: string, newDateTime: string) => void; onCancel: (appointmentId: string) => void; onPaid: () => void | Promise<void>; canPayOnline: boolean }> = ({ appointment, onReschedule, onCancel, onPaid, canPayOnline }) => {
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [newDate, setNewDate] = useState<Date | undefined>(new Date(appointment.dateTime));
   const [newTime, setNewTime] = useState<string>(format(new Date(appointment.dateTime), "HH:mm"));
@@ -68,8 +70,9 @@ const AppointmentCard: React.FC<{ appointment: Appointment; onReschedule: (appoi
         {appointment.notes && <p className="text-sm text-muted-foreground"><strong>Notes:</strong> {appointment.notes}</p>}
       </CardContent>
       {appointment.invoice && (
-        <CardFooter className="flex justify-end gap-2">
+        <CardFooter className="flex flex-wrap justify-end gap-2">
           <InvoiceLink appointment={appointment} />
+          {canPayOnline && <PayInvoiceButton appointment={appointment} onPaid={onPaid} />}
         </CardFooter>
       )}
       {(appointment.status === "confirmed" || appointment.status === "pending" || appointment.status === "rescheduled") && (
@@ -146,7 +149,7 @@ export default function PatientAppointmentsPage() {
 
   const fetchAppointments = useCallback(async () => {
     if (user) {
-      setIsLoading(true);
+      // No setIsLoading(true) here: a refresh after an action keeps the list and the open tab on screen.
       try {
         const userAppointments = await getAppointments({ patientId: user.id });
         setAppointments(userAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
@@ -161,6 +164,12 @@ export default function PatientAppointmentsPage() {
   useEffect(() => {
     fetchAppointments();
   }, [fetchAppointments]);
+
+  // The Pay button only appears when the server has Razorpay keys configured.
+  const [canPayOnline, setCanPayOnline] = useState(false);
+  useEffect(() => {
+    if (user) isOnlinePaymentEnabled().then(setCanPayOnline).catch(() => setCanPayOnline(false));
+  }, [user]);
 
   const handleReschedule = async (appointmentId: string, newDateTime: string) => {
     const appointment = appointments.find(app => app.id === appointmentId);
@@ -211,7 +220,7 @@ export default function PatientAppointmentsPage() {
           {upcomingAppointments.length > 0 ? (
             <div className="grid grid-cols-3 gap-8 w-full mt-4">
               {upcomingAppointments.map(app => (
-                <AppointmentCard key={app.id} appointment={app} onReschedule={handleReschedule} onCancel={handleCancel} />
+                <AppointmentCard key={app.id} appointment={app} onReschedule={handleReschedule} onCancel={handleCancel} onPaid={fetchAppointments} canPayOnline={canPayOnline} />
               ))}
             </div>
           ) : (
@@ -222,7 +231,7 @@ export default function PatientAppointmentsPage() {
           {pastAppointments.length > 0 ? (
             <div className="grid grid-cols-3 gap-8 w-full mt-4">
               {pastAppointments.map(app => (
-                <AppointmentCard key={app.id} appointment={app} onReschedule={handleReschedule} onCancel={handleCancel} />
+                <AppointmentCard key={app.id} appointment={app} onReschedule={handleReschedule} onCancel={handleCancel} onPaid={fetchAppointments} canPayOnline={canPayOnline} />
               ))}
             </div>
           ) : (

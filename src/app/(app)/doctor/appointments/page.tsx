@@ -116,7 +116,7 @@ export default function DoctorAppointmentsPage() {
 
   const fetchAppointments = useCallback(async () => {
     if (user && user.role === 'doctor') {
-      setIsLoading(true);
+      // No setIsLoading(true) here: a refresh after an action keeps the list and the open tab on screen.
       try {
         const doctorAppointments = await getAppointments({ doctorId: user.id });
         setAppointments(doctorAppointments.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
