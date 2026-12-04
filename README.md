@@ -12,7 +12,8 @@ Inside the app the product is called **HealthMatch Direct**.
 |---|---|
 | ![AI specialist matching](docs/screenshots/ai-specialist-match.png) <br> **Symptoms in, specialist out.** Gemini reads the symptoms, suggests a specialist, and an appointment is requested with a matching doctor. | ![Prescription form](docs/screenshots/doctor-prescription-form.png) <br> **Prescriptions.** Doctors add medicines with dosage, frequency and duration. |
 | ![Patient prescriptions](docs/screenshots/patient-prescriptions.png) <br> **Prescription history** for the patient. | ![Invoice PDF](docs/screenshots/invoice-pdf.png) <br> **Invoice PDF**, generated on the server when an appointment is completed. |
-| ![Doctor appointments](docs/screenshots/doctor-appointments.png) <br> **Doctor's appointments:** confirm, cancel, add notes, mark completed. | ![Admin doctors](docs/screenshots/admin-doctors.png) <br> **Admin:** manage doctors and their consultation fees. |
+| ![Patient invoices](docs/screenshots/patient-invoices.png) <br> **Paying an invoice** online with Razorpay; paid and unpaid invoices are labelled. | ![Doctor appointments](docs/screenshots/doctor-appointments.png) <br> **Doctor's appointments:** confirm, cancel, add notes, mark completed. |
+| ![Admin doctors](docs/screenshots/admin-doctors.png) <br> **Admin:** manage doctors and their consultation fees. | |
 
 ## Features
 
@@ -22,6 +23,7 @@ Inside the app the product is called **HealthMatch Direct**.
 - Reschedule or cancel appointments
 - See every prescription written for them: diagnosis, medicines, dosage, duration, advice
 - Download a PDF invoice for each completed appointment
+- Pay an invoice online through Razorpay
 
 **Doctors**
 - Confirm, cancel and complete appointments, and add diagnostic notes
@@ -45,12 +47,14 @@ Inside the app the product is called **HealthMatch Direct**.
 | Validation | zod, on the server |
 | AI | Google Gemini API |
 | PDF | pdf-lib |
+| Payments | Razorpay Checkout and REST API |
 
 A few things worth pointing out:
 
 - **Permissions are checked on the server, twice.** Middleware keeps each role inside its own area (`/patient`, `/doctor`, `/admin`), and every server action checks again who is calling. A patient can only read their own records; a doctor can only touch their own appointments and prescriptions.
 - **Invoices don't change after they are issued.** The consultation fee is copied onto the invoice when the appointment is completed, so a doctor changing their fee later doesn't alter old invoices.
 - **Schema changes keep existing data.** For example, the migration that introduced structured prescriptions copies the old free-text prescriptions into the new tables before removing the old column.
+- **A payment only counts after the server has verified it.** The amount comes from the invoice in the database, never from the browser, and an invoice is marked paid only when Razorpay's signature on the payment checks out against the secret key.
 - **The AI call has a fallback.** Models are tried in order with a time limit, so a retired or overloaded model doesn't break symptom matching. If none answers, the patient is sent to a general physician.
 
 ## Running it locally
@@ -78,6 +82,7 @@ Open http://localhost:9002.
 | `SESSION_SECRET` | Any random string of 32 or more characters. It signs the login cookie. |
 | `GOOGLE_API_KEY` | A Google AI Studio key, for symptom matching. |
 | `GEMINI_MODEL` | Optional. A Gemini model name to try first. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Optional. Razorpay API keys; use Test Mode keys (`rzp_test_...`) so no real money moves. Without them the Pay button is hidden. |
 
 ### Demo logins
 
@@ -127,5 +132,5 @@ src/
 
 ## Planned next
 
-- Online payment of invoices (Razorpay, test mode)
 - Email for appointment confirmations and reminders
+- A Razorpay webhook, so a payment still counts if the browser closes before it is confirmed
