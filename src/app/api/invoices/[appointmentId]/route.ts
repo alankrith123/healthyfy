@@ -41,6 +41,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ app
     number,
     issuedAt: invoice.issuedAt,
     status: invoice.status,
+    paidAt: invoice.paidAt ?? undefined,
+    paymentId: invoice.razorpayPaymentId ?? undefined,
     patient: appointment.patient,
     doctor: { name: appointment.doctor.name, specialization: appointment.doctor.doctorProfile?.specialization },
     appointment: { dateTime: appointment.dateTime, reason: appointment.reason ?? undefined },

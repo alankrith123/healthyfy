@@ -8,6 +8,8 @@ export interface InvoicePdfData {
   number: string;
   issuedAt: Date;
   status: "unpaid" | "paid";
+  paidAt?: Date;
+  paymentId?: string; // the payment provider's reference, shown on paid invoices
   patient: { name: string; email: string };
   doctor: { name: string; specialization?: string };
   appointment: { dateTime: Date; reason?: string };
@@ -151,6 +153,10 @@ export async function buildInvoicePdf(data: InvoicePdfData): Promise<Uint8Array>
     color: data.status === "paid" ? COLOR.paid : COLOR.unpaid,
     rightAlignTo: PAGE.width - PAGE.margin,
   });
+  if (data.status === "paid" && data.paidAt) {
+    y -= 13;
+    draw(`Paid ${dateIST.format(data.paidAt)}${data.paymentId ? ` - Ref ${data.paymentId}` : ""}`, 0, { size: 8, color: COLOR.muted, rightAlignTo: PAGE.width - PAGE.margin });
+  }
   y -= 12;
   rule();
 
