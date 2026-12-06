@@ -76,19 +76,20 @@ model SymptomEntry {
 }
 
 model Appointment {
-  id           String            @id @default(cuid())
-  patientId    String
-  patient      User              @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
-  doctorId     String
-  doctor       User              @relation("DoctorAppointments", fields: [doctorId], references: [id], onDelete: Cascade)
-  dateTime     DateTime
-  status       AppointmentStatus @default(pending)
-  reason       String?
-  notes        String?
-  prescription Prescription?
-  invoice      Invoice?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  id             String            @id @default(cuid())
+  patientId      String
+  patient        User              @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId       String
+  doctor         User              @relation("DoctorAppointments", fields: [doctorId], references: [id], onDelete: Cascade)
+  dateTime       DateTime
+  status         AppointmentStatus @default(pending)
+  reason         String?
+  notes          String?
+  prescription   Prescription?
+  invoice        Invoice?
+  reminderSentAt DateTime? // when the day-before reminder email went out
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   @@index([patientId])
   @@index([doctorId])

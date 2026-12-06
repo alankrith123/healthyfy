@@ -9,6 +9,7 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { addLog } from "@/lib/logs";
+import { notifyAppointment } from "@/lib/notifications";
 import { formatInvoiceNumber } from "@/lib/invoices";
 import { createRazorpayOrder, getRazorpayConfig, isValidPaymentSignature } from "@/lib/razorpay";
 
@@ -121,6 +122,7 @@ export async function confirmInvoicePayment(
     data: { status: "paid", razorpayPaymentId: paymentId, paidAt: new Date() },
   });
   if (count > 0) {
+    notifyAppointment("paid", invoice.appointmentId);
     await addLog(`Invoice ${formatInvoiceNumber(invoice.seq, invoice.issuedAt)} paid online (Rs ${invoice.consultationFee})`, patient.id);
   }
   return { ok: true };

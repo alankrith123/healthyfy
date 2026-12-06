@@ -8,6 +8,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { addLog } from "@/lib/logs";
+import { notifyAppointment } from "@/lib/notifications";
 import { prescriptionInclude, toPrescription } from "@/lib/prescriptions";
 import { PRESCRIPTION_LIMITS as LIMITS } from "@/lib/prescription-options";
 import type { Prescription, PrescriptionInput, PrescriptionRecord } from "@/types";
@@ -77,6 +78,7 @@ export async function savePrescription(appointmentId: string, input: Prescriptio
     return tx.prescription.findUniqueOrThrow({ where: { id: prescription.id }, include: prescriptionInclude });
   });
 
+  notifyAppointment("prescription", appointmentId);
   await addLog(`Prescription saved for ${appointment.patient.name} (${items.length} medicine${items.length === 1 ? "" : "s"})`, viewer.id);
   return { prescription: toPrescription(saved) };
 }

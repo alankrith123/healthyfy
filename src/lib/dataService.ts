@@ -13,6 +13,7 @@ import { addLog } from "@/lib/logs";
 import { prescriptionInclude, toPrescription } from "@/lib/prescriptions";
 import { ensureInvoice, toInvoiceSummary } from "@/lib/invoices";
 import { MAX_CONSULTATION_FEE } from "@/lib/money";
+import { notifyAppointment } from "@/lib/notifications";
 import type { Appointment, AppointmentStatus, DoctorProfile, PatientData, User, UserRole } from "@/types";
 
 // ---------- mapping database rows to the app's types ----------
@@ -327,6 +328,7 @@ export async function addAppointment(appointment: Omit<Appointment, "id">): Prom
     include: appointmentInclude,
   });
   await addLog(`Appointment booked: ${created.patient.name} with ${created.doctor.name}`, viewer.id);
+  if (created.status === "pending") notifyAppointment("requested", created.id);
   if (created.status === "completed") {
     return toAppointment({ ...created, invoice: await ensureInvoice(created.id) });
   }
@@ -367,12 +369,21 @@ export async function updateAppointment(updatedAppointment: Appointment): Promis
     data.patient = { connect: { id: updatedAppointment.patientId } };
     data.doctor = { connect: { id: updatedAppointment.doctorId } };
   }
+  const timeChanged = (data.dateTime as Date).getTime() !== existing.dateTime.getTime();
+  if (timeChanged) data.reminderSentAt = null; // a new time gets its own reminder
   await prisma.appointment.update({ where: { id: existing.id }, data });
   if (data.status !== existing.status) {
     await addLog(`Appointment ${existing.patient.name} / ${existing.doctor.name}: ${existing.status} → ${data.status}`, viewer.id);
   }
   // Completing an appointment issues its invoice (at the doctor's fee right now).
   if (data.status === "completed") await ensureInvoice(existing.id);
+
+  // Emails, sent after the response so they never slow the page down.
+  const statusChanged = data.status !== existing.status;
+  if (statusChanged && data.status === "confirmed") notifyAppointment("confirmed", existing.id);
+  else if (statusChanged && data.status === "cancelled") notifyAppointment("cancelled", existing.id, viewer.role);
+  else if (statusChanged && data.status === "completed") notifyAppointment("completed", existing.id);
+  else if (viewer.role === "patient" && timeChanged && data.status !== "cancelled") notifyAppointment("rescheduled", existing.id);
 }
 
 export async function cancelAppointment(appointmentId: string): Promise<void> {
@@ -380,4 +391,5 @@ export async function cancelAppointment(appointmentId: string): Promise<void> {
   const existing = await loadOwnAppointment(appointmentId, viewer);
   await prisma.appointment.update({ where: { id: existing.id }, data: { status: "cancelled" } });
   await addLog(`Appointment cancelled: ${existing.patient.name} with ${existing.doctor.name}`, viewer.id);
+  if (existing.status !== "cancelled") notifyAppointment("cancelled", existing.id, viewer.role);
 }
