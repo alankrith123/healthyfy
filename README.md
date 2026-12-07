@@ -24,12 +24,14 @@ Inside the app the product is called **HealthMatch Direct**.
 - See every prescription written for them: diagnosis, medicines, dosage, duration, advice
 - Download a PDF invoice for each completed appointment
 - Pay an invoice online through Razorpay
+- Emails when an appointment is requested, confirmed or cancelled, when a prescription or invoice is ready, when a payment is received, and a reminder the day before
 
 **Doctors**
 - Confirm, cancel and complete appointments, and add diagnostic notes
 - See assigned patients with their symptom history
 - Write, edit and delete prescriptions
 - Edit their own profile, availability and consultation fee
+- Emails for new appointment requests, cancellations and reschedules
 
 **Admins**
 - Add, edit and remove doctors; remove patients
@@ -48,6 +50,7 @@ Inside the app the product is called **HealthMatch Direct**.
 | AI | Google Gemini API |
 | PDF | pdf-lib |
 | Payments | Razorpay Checkout and REST API |
+| Email | nodemailer through Gmail SMTP |
 
 A few things worth pointing out:
 
@@ -55,6 +58,7 @@ A few things worth pointing out:
 - **Invoices don't change after they are issued.** The consultation fee is copied onto the invoice when the appointment is completed, so a doctor changing their fee later doesn't alter old invoices.
 - **Schema changes keep existing data.** For example, the migration that introduced structured prescriptions copies the old free-text prescriptions into the new tables before removing the old column.
 - **A payment only counts after the server has verified it.** The amount comes from the invoice in the database, never from the browser, and an invoice is marked paid only when Razorpay's signature on the payment checks out against the secret key.
+- **Emails never slow the app down or break it.** They are sent after the response has gone back to the browser, and a failed email is logged instead of failing the action. Reminders come from an endpoint a scheduler calls hourly; each appointment is claimed before its reminder is sent, so it is never reminded twice.
 - **The AI call has a fallback.** Models are tried in order with a time limit, so a retired or overloaded model doesn't break symptom matching. If none answers, the patient is sent to a general physician.
 
 ## Running it locally
@@ -82,6 +86,10 @@ Open http://localhost:9002.
 | `SESSION_SECRET` | Any random string of 32 or more characters. It signs the login cookie. |
 | `GOOGLE_API_KEY` | A Google AI Studio key, for symptom matching. |
 | `GEMINI_MODEL` | Optional. A Gemini model name to try first. |
+| `EMAIL_FROM`, `EMAIL_APP_PASSWORD` | Optional. A Gmail address and a Gmail App Password for it. Without them, emails are skipped. |
+| `EMAIL_REDIRECT_TO` | Optional. Sends every email to this one inbox; handy with the demo accounts, whose addresses are made up. |
+| `APP_URL` | The address the app runs at, used for links in emails. |
+| `CRON_SECRET` | Optional. Turns on appointment reminders; see below. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Optional. Razorpay API keys; use Test Mode keys (`rzp_test_...`) so no real money moves. Without them the Pay button is hidden. |
 
 ### Demo logins
@@ -94,6 +102,10 @@ Available after `npm run db:seed`:
 | Doctor (cardiologist) | `cardio@healthmatch.direct` | `password123` |
 | Doctor (dermatologist) | `derma@healthmatch.direct` | `password123` |
 | Admin | `admin@healthmatch.direct` | `adminpassword` |
+
+### Appointment reminders
+
+Call `GET /api/cron/reminders` about once an hour with the header `Authorization: Bearer <CRON_SECRET>`, from Vercel Cron, a GitHub Actions schedule or a service like cron-job.org. It emails patients whose confirmed appointment is in the next 24 hours.
 
 ### Scripts
 
@@ -132,5 +144,4 @@ src/
 
 ## Planned next
 
-- Email for appointment confirmations and reminders
 - A Razorpay webhook, so a payment still counts if the browser closes before it is confirmed
