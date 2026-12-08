@@ -10,6 +10,7 @@ import { ArrowLeft, UserCircle, Mail, Phone, CalendarPlus, FileText, Edit3, Pill
 import { PrescriptionDialog } from "@/components/prescriptions/PrescriptionDialog";
 import { PrescriptionView } from "@/components/prescriptions/PrescriptionView";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { format, parseISO } from "date-fns";
@@ -17,7 +18,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 
 
-export default function DoctorPatientDetailPage({ params }: { params: { id: string } }) {
+export default function DoctorPatientDetailPage() {
+  const { id: patientId } = useParams<{ id: string }>();
   const { user: doctorUser } = useAuth();
   const [patient, setPatient] = useState<User | null>(null);
   const [patientData, setPatientData] = useState<PatientData | null>(null);
@@ -28,22 +30,22 @@ export default function DoctorPatientDetailPage({ params }: { params: { id: stri
   const { toast } = useToast();
 
   const loadAppointments = async (doctorId: string) => {
-    const list = await getAppointments({ patientId: params.id, doctorId });
+    const list = await getAppointments({ patientId, doctorId });
     setAppointments(list.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
   };
 
   useEffect(() => {
-    if (params.id && doctorUser) {
+    if (patientId && doctorUser) {
       (async () => {
-        const fetchedPatient = await findUserById(params.id);
+        const fetchedPatient = await findUserById(patientId);
         if (fetchedPatient && fetchedPatient.role === 'patient') {
           setPatient(fetchedPatient);
-          setPatientData((await getPatientData(params.id)) || null);
+          setPatientData((await getPatientData(patientId)) || null);
           await loadAppointments(doctorUser.id);
         }
       })().catch((error) => console.error("Failed to load patient:", error));
     }
-  }, [params.id, doctorUser]);
+  }, [patientId, doctorUser]);
   
   const getInitials = (name?: string) => {
     if (!name) return "P";

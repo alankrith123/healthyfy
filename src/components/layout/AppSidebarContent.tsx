@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel } from "@/components/ui/sidebar";
 import { getNavItemsForRole } from "@/config/site";
-import type { UserRole, NavItem } from "@/types"; // Ensure NavItem is exported from types or defined in config
+import type { UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 import { Stethoscope } from "lucide-react";
 
