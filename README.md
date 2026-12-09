@@ -132,13 +132,17 @@ src/
     (app)/doctor/      doctor pages
     (app)/admin/       admin pages
     api/invoices/      invoice PDF download
+    api/cron/          appointment reminder job
   ai/flows/            Gemini specialist matching
   components/          UI, prescription and invoice components
   lib/
-    actions/           server actions (login, prescriptions)
+    actions/           server actions (login, prescriptions, payments)
     auth/              session cookie and permission helpers
     dataService.ts     server actions for users, appointments, patient data
     invoice-pdf.ts     builds the invoice PDF
+    razorpay.ts        Razorpay orders and payment signature check
+    email.ts           sends email through Gmail
+    notifications.ts   which emails go to whom for each appointment change
   middleware.ts        keeps each role inside its own area
 ```
 
